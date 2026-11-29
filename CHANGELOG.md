@@ -1,10 +1,41 @@
 # Changelog
 
-## 1.7.0 — 2026-11-18
+## 1.8.0 — 2026-11-29
 
 - **New: study plots.** Besides the automatic IMIS stations, the SLF runs about 100 manual measuring fields ("Vergleichsstationen"), where an observer reads snow depth, new snow and its water equivalent every morning. Choose **Study plots** when adding the integration to pick any of them as favourites from a list sorted by distance (with the canton). Each plot becomes a device with sensors for snow depth, new snow 24 h and, where it is measured, the water equivalent of the new snow, from the official measurement API, checked every hour. A reading counts as current for 36 hours, so the morning's value stays until the next one is entered; a day without a reading reads unknown. Reconfigure and the Configure dialog change the favourites, a plot that cannot be fetched for twelve hours raises a repair notice, and diagnostics include the plots. In all four languages.
-- **The station card and the dashboard show study plots.** The *SLF IMIS Station* card offers study plots in its station picker and shows snow depth, new snow and its water equivalent; the dashboard strategy adds a section per study plot entry. Raise the `?v=` of the card resource to `1.7.0` (see the README) so the browser loads the new file.
+- **The station card and the dashboard show study plots.** The *SLF IMIS Station* card offers study plots in its station picker and shows snow depth, new snow and its water equivalent; the dashboard strategy adds a section per study plot entry. Raise the `?v=` of the card resource to `1.8.0` (see the README) so the browser loads the new file.
 - No change to the bulletin and IMIS entities: their ids, names and values stay as they were.
+
+## 1.7.2 — 2026-11-23
+
+- **Fixed: the triggers stayed silent after a time without a level.** Home Assistant ignores every change out of "unknown" or "unavailable", and the danger-level sensor has no value outside the season and while the SLF cannot be reached. So *Avalanche danger level reached* never fired for the first bulletin of the winter, nor for a level that rose during an outage, and *Avalanche danger level changed* missed the same. Both triggers now compare with the last level seen before the gap: the first level of the season and a rise during an outage fire, a level that only returns unchanged does not.
+- Tests for the triggers and conditions with real automations (46 tests).
+
+## 1.7.1 — 2026-11-23
+
+- The bulletin card no longer repeats the name when a location is called like its warning region ("Zermatt · Zermatt").
+- README: a screenshot of the danger map and the bulletin card, and a new one of the station cards.
+- The card file changed: raise the `?v=` of the card resource to `1.7.1` (or reload the page with Ctrl+F5 / Cmd+Shift+R) if the card still shows the old state.
+
+## 1.7.0 — 2026-11-23
+
+Checked against the first winter bulletin of the season (23 November 2026, 149 regions).
+
+- **Fixed: the bulletin came in German for everybody.** The SLF's texts (avalanche-problem comments) are now fetched in Home Assistant's language: German, French, Italian or English.
+- **Fixed: regions without a rating showed as active.** In winter the bulletin lists the lowlands (Mittelland, Jura, southern Ticino) without a danger rating; a location there reported `active: true` with an empty level. It now reports `active: false`, like outside the season.
+- **Fixed: raw HTML in the texts.** The comments carried `<br/>` tags; all bulletin texts are now plain text with line breaks.
+- **New: the Swiss subdivision of the level.** The danger-level sensor has the attributes `danger_level_detail` (`3-`, `3=`, `3+`) and `subdivision` (`minus`, `neutral`, `plus`). The state stays the number 1–5.
+- **New: the core zone.** `core_zone` on the danger-level sensor and on each avalanche-problem sensor holds the SLF's sentence on where the level applies, for example "Considerable (3-) on west to south-east aspects above 2200 m".
+- **New: a danger map of Switzerland.** The card *SLF Avalanche Danger Map* (`custom:slf-avalanche-map-card`) colours all warning regions in the European danger scale, outlines and marks your bulletin locations and names a region you tap.
+- **New: the bulletin on one card.** The card *SLF Avalanche Bulletin* (`custom:slf-avalanche-bulletin-card`) shows the level with subdivision, the core zone, tomorrow's level and the trend, every avalanche problem with an icon, an aspect rose and its elevation band, new snow and snowfall limit, and the bulletin's texts to unfold. Both cards come in the existing card file and follow the Home Assistant language; the dashboard strategy now shows the map on top and the bulletin card per location. Raise the `?v=` of the card resource to `1.7.0` after the update.
+- **New: tomorrow's level and the trend.** The sensor *Avalanche danger level tomorrow* gives the level the SLF expects for the next day, the sensor *Avalanche danger trend* says whether it increases, stays or decreases (subdivision included; the attribute `trend` is the same in every language, for automations).
+- **New: new snow, snowfall limit, wind and temperature.** Sensors for new snow of the last and the next 24 hours (cm, at the highest elevation the SLF gives), the snowfall limit of the next 24 hours, and — disabled by default — wind and maximum temperature. The dashboard strategy shows the level of tomorrow, the trend, new snow and the snowfall limit; raise the `?v=` of the card resource to `1.7.0` if they do not show up.
+- **New: tendency, snowpack and weather.** The danger-level sensor carries the bulletin's `tendency`, `snowpack`, `weather_review` and `weather_forecast` texts for the region. Like the problem comments, these long texts are not written to the recorder.
+- **Lighter on the network.** All bulletin locations share one download, and the hourly check asks the server whether the bulletin changed (ETag) before downloading it again.
+
+## 1.6.3 — 2026-11-19
+
+- The Home Assistant Marketplace lists the integration under *Weather & alerts → Public warnings*. The repository is marked as made for Switzerland. Nothing changes in how the integration works.
 
 ## 1.6.2 — 2026-11-10
 
