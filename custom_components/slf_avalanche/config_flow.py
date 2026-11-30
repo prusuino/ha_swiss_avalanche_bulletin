@@ -4,9 +4,10 @@ Setup starts with a menu: the avalanche bulletin for a location, favourite
 IMIS measuring stations, or favourite study plots (manual measuring
 fields). Reconfigure (the entry's menu under Settings → Devices & services)
 changes an entry in place with the form of its own mode: another location
-or label for a bulletin, other stations for an IMIS or study plot entry. The entry keeps its id, so its entities keep their ids and
-history; the devices of stations that are no longer selected are removed on
-the reload, as they are after a change in the options.
+or label for a bulletin, other stations for an IMIS or study plot entry.
+The entry keeps its id, so its entities keep their ids and history;
+the devices of stations that are no longer selected are removed on the reload,
+as they are after a change in the options.
 """
 from __future__ import annotations
 
@@ -191,6 +192,7 @@ class SlfAvalancheConfigFlow(ConfigFlow, domain=DOMAIN):
         return self.async_show_menu(
             step_id="user", menu_options=["bulletin", "imis", "study_plot"]
         )
+
     # ---------------------------------------------------------- bulletin
 
     async def async_step_bulletin(

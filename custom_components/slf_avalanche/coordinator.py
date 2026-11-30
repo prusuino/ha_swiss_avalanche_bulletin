@@ -20,9 +20,9 @@ from .const import (
     UPDATE_INTERVAL_MINUTES,
 )
 from .imis import async_fetch_daily_snow, async_fetch_station_measurements
-from .study_plot import async_fetch_study_plot_measurements
 from .issues import IssueReporter
 from .localization import get_language
+from .study_plot import async_fetch_study_plot_measurements
 
 _LOGGER = logging.getLogger(__name__)
 

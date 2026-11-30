@@ -82,11 +82,11 @@ Study plots ("Vergleichsstationen") are the SLF's manual measuring fields: about
 
 Each study plot becomes a device with sensors for what it reports, from the same official measurement API:
 
-| Sensor | |
+| Sensor | Study plots |
 |---|---|
-| Snow depth (cm) | every study plot |
-| New snow last 24 h (cm) | every study plot |
-| Water equivalent of the new snow (mm) | study plots that measure it |
+| Snow depth (cm) | every study plot that currently reports |
+| New snow last 24 h (cm) | almost all of them |
+| Water equivalent of the new snow (mm) | those that measure it |
 
 Their entity ids follow the IMIS scheme, `sensor.slf_studyplot_<code>_<xxxx>_<measurement>` — e.g. `sensor.slf_studyplot_5wj0_ab12_snow_height`.
 
@@ -100,7 +100,7 @@ The integration ships three Lovelace cards in one file, and in the same file a *
 |---|---|---|
 | **SLF Avalanche Danger Map** (`custom:slf-avalanche-map-card`) | All warning regions of the current bulletin in the colours of the European danger scale (1 green to 5 dark red, grey = no rating); your bulletin locations are outlined and marked; tap a region for its name and level | `title` |
 | **SLF Avalanche Bulletin** (`custom:slf-avalanche-bulletin-card`) | The bulletin of one location: level with subdivision (3−, 3=, 3+), core zone, tomorrow's level and trend, each avalanche problem with an icon, an aspect rose (the slopes concerned, filled) and its elevation band, new snow of the last and next 24 hours, snowfall limit, and the tendency, snowpack and weather texts to unfold | `entity`: the location's danger-level sensor (without it, the first location) |
-| **SLF Station** (`custom:slf-imis-station-card`) | Snow depth as the hero value, temperatures, wind with direction arrow, measurement age | visual editor |
+| **SLF Station** (`custom:slf-imis-station-card`) | Snow depth as the hero value, new snow, temperatures, wind with direction arrow, measurement age; for a study plot snow depth, new snow and its water equivalent | visual editor |
 
 The two bulletin cards follow the Home Assistant language and read the bulletin from the integration (`/api/slf_avalanche/bulletin`, for logged-in users only), which answers from its shared download — a card adds no request to the SLF. The problem icons are Material Design Icons chosen for this integration, not the official EAWS pictograms. Every card carries the required SLF attribution.
 
@@ -145,7 +145,8 @@ You get one **Avalanches** view (two columns) with:
 
 - the **danger map** across the top, when there is at least one bulletin location;
 - one full-width section per **bulletin location** — a heading named after the location's device, with the current danger level as a badge, then the bulletin card of that location (outside the season it says that there is no bulletin);
-- one full-width section per **IMIS entry** — "IMIS measuring stations" with a station card per favourite, two side by side.
+- one full-width section per **IMIS entry** — "IMIS measuring stations" with a station card per favourite, two side by side;
+- one full-width section per **study plot entry** — "Study plots", laid out the same way.
 
 The strategy also appears under **+ Add dashboard** as *Swiss Avalanche Bulletin*, which does the same thing without the raw editor.
 
@@ -305,7 +306,7 @@ The integration declares **Bronze** on the [Home Assistant integration quality s
 - **Repairs.** When the SLF service has not answered for several refreshes in a row, when the SLF knows no warning region for a location, when an IMIS station could not be fetched for six hours, or a study plot for twelve hours, a notice appears under **Settings → Repairs** that says what happened and what to do; it disappears on its own once the data is back.
 - Only relevant for locations in or near Switzerland — the SLF's ~150 warning regions cover the country and adjacent border areas.
 - This integration is unofficial and not affiliated with, endorsed by, or supported by the SLF. It only reads their published open data.
-- If the SLF API is unreachable or its format changes, entities become `unavailable` rather than reporting a stale or incorrect value. The sensors of a single IMIS station that cannot be fetched become `unavailable` on their own while the other stations keep updating.
+- If the SLF API is unreachable or its format changes, entities become `unavailable` rather than reporting a stale or incorrect value. The sensors of a single IMIS station or study plot that cannot be fetched become `unavailable` on their own while the other stations keep updating.
 - **This is informational only.** Avalanche danger assessment requires proper training and terrain judgment. Never use this integration as your sole basis for backcountry travel decisions — always consult the official bulletin at [slf.ch](https://www.slf.ch/en/avalanche-bulletin-and-snow-situation/) directly.
 - **Download diagnostics** (entry menu under **Settings → Devices & services**) gives the entry's configuration, what the integration last fetched and the current state of its entities, with coordinates, credentials and the entry's title and unique id redacted. Entity ids and names stay readable and can contain a place or stop name, so look through the file before attaching it to a public issue.
 
