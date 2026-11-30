@@ -24,9 +24,9 @@ A Home Assistant custom integration for the official Swiss **avalanche bulletin*
 - **A danger map of Switzerland**: the bundled map card colours all warning regions in the European danger scale, marks your locations and names any region you tap.
 - **The bulletin on one card**: level with subdivision, core zone, tomorrow's level and trend, every avalanche problem with its icon, an aspect rose and the elevation band, new snow and snowfall limit, and the SLF's texts to unfold.
 - **Study plots**: about 100 manual measuring fields, many of them in valleys and villages, with the observer's daily snow depth, new snow and its water equivalent.
-- **A station card and a dashboard**: the bundled "SLF IMIS Station" card with a visual editor, and a dashboard strategy that lays out the map, your locations and stations by itself.
+- **A station card and a dashboard**: the bundled "SLF Station" card with a visual editor, and a dashboard strategy that lays out the map, your locations and stations by itself.
 - **Built for the automation editor**: triggers (danger level reached, danger level changed), conditions (danger level at least / below) and a notification blueprint — no templates needed.
-- **No value rather than a stale one**: outside the season, and in regions the bulletin lists without a rating (the lowlands in winter), the bulletin sensors report nothing; a station value counts as current only within 3 hours.
+- **No value rather than a stale one**: outside the season, and in regions the bulletin lists without a rating (the lowlands in winter), the bulletin sensors report nothing; an IMIS value counts as current only within 3 hours, a study plot reading within 36 hours.
 - **Light on the network**: all locations share one bulletin download, and an unchanged bulletin is not downloaded again.
 - **Set up in a minute**: starts from your Home Assistant location, stations are picked from a list sorted by distance; German, English, French and Italian; diagnostics download with your coordinates redacted.
 
@@ -100,7 +100,7 @@ The integration ships three Lovelace cards in one file, and in the same file a *
 |---|---|---|
 | **SLF Avalanche Danger Map** (`custom:slf-avalanche-map-card`) | All warning regions of the current bulletin in the colours of the European danger scale (1 green to 5 dark red, grey = no rating); your bulletin locations are outlined and marked; tap a region for its name and level | `title` |
 | **SLF Avalanche Bulletin** (`custom:slf-avalanche-bulletin-card`) | The bulletin of one location: level with subdivision (3−, 3=, 3+), core zone, tomorrow's level and trend, each avalanche problem with an icon, an aspect rose (the slopes concerned, filled) and its elevation band, new snow of the last and next 24 hours, snowfall limit, and the tendency, snowpack and weather texts to unfold | `entity`: the location's danger-level sensor (without it, the first location) |
-| **SLF IMIS Station** (`custom:slf-imis-station-card`) | Snow depth as the hero value, temperatures, wind with direction arrow, measurement age | visual editor |
+| **SLF Station** (`custom:slf-imis-station-card`) | Snow depth as the hero value, temperatures, wind with direction arrow, measurement age | visual editor |
 
 The two bulletin cards follow the Home Assistant language and read the bulletin from the integration (`/api/slf_avalanche/bulletin`, for logged-in users only), which answers from its shared download — a card adds no request to the SLF. The problem icons are Material Design Icons chosen for this integration, not the official EAWS pictograms. Every card carries the required SLF attribution.
 
@@ -119,7 +119,7 @@ The card file is served by the integration, but you register it as a Lovelace re
 | URL | `/slf_avalanche/static/slf-imis-card.js?v=1.8.0` |
 | Resource type | JavaScript module |
 
-Then reload the page (Ctrl/Cmd+Shift+R). The card appears as **SLF IMIS Station** in the normal card picker, with its visual editor — its station picker lists your IMIS stations and study plots alike; the same file also contains the [dashboard strategy](#dashboard), so this one resource covers both.
+Then reload the page (Ctrl/Cmd+Shift+R). The card appears as **SLF Station** in the normal card picker, with its visual editor — its station picker lists your IMIS stations and study plots alike; the same file also contains the [dashboard strategy](#dashboard), so this one resource covers both.
 
 > **After updating the integration:** the card file is served with long-lived cache headers, so your browser may keep the old copy. The `?v=` part of the URL is only there to defeat that cache — if a new feature does not show up after an update, raise it to the new version (or do a hard reload, Ctrl+F5 / Cmd+Shift+R).
 
@@ -187,7 +187,7 @@ That view is regenerated like the full dashboard is, so new config entries still
 
 ### Building it yourself
 
-Add the cards wherever you like. An IMIS station card takes the station part of the station's entity ids: the lower-case station code followed by the four-character entry part, e.g. `slf2_ab12` — or just `slf2` for entries created before 1.3.0. The card's visual editor lists the stations it finds, so you rarely have to type it:
+Add the cards wherever you like. A station card takes the station part of the station's entity ids: the lower-case station code followed by the four-character entry part, e.g. `slf2_ab12` — or just `slf2` for entries created before 1.3.0. The card's visual editor lists the stations it finds, so you rarely have to type it:
 
 ```yaml
 type: custom:slf-imis-station-card

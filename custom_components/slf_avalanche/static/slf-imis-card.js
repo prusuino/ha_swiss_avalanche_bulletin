@@ -1,4 +1,4 @@
-/* SLF IMIS station card — shipped by the Swiss Avalanche Bulletin
+/* SLF Station card — shipped by the Swiss Avalanche Bulletin
  * integration and served under /slf_avalanche/static/. Register it once
  * as a Lovelace resource (JavaScript module); see the README.
  *
@@ -279,7 +279,7 @@ customElements.define('slf-imis-station-card', SlfImisStationCard);
 window.customCards = window.customCards || [];
 window.customCards.push({
   type: 'slf-imis-station-card',
-  name: 'SLF IMIS Station',
+  name: 'SLF Station',
   description: 'Snow depth, temperatures and wind of an SLF IMIS measuring station, or snow depth and new snow of a study plot',
 });
 
