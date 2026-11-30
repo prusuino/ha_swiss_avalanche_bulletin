@@ -215,9 +215,14 @@ class SlfImisStationCard extends HTMLElement {
       html += `<div class="hero"><div class="icon">❄️</div><div>
         <div><span class="value">${Math.round(hs.value)}</span> <span class="unit">cm</span></div>
         <div class="label">${L.snow_height}</div></div></div>`;
-      if (hn && hn.value > 0) html += `<span class="chip">🌨 ${L.new_snow}: ${Math.round(hn.value)} cm</span>`;
-      if (hnw && hnw.value > 0) html += `<span class="chip">💧 ${L.water_equivalent}: ${hnw.value.toFixed(1)} mm</span>`;
     }
+    // Outside the snow depth block: a study plot can report new snow without
+    // a snow depth. Below 1 cm one decimal, so 0.3 cm does not read "0 cm".
+    if (hn && hn.value > 0) {
+      const newSnow = hn.value < 1 ? hn.value.toFixed(1) : Math.round(hn.value);
+      html += `<span class="chip">🌨 ${L.new_snow}: ${newSnow} cm</span>`;
+    }
+    if (hnw && hnw.value > 0) html += `<span class="chip">💧 ${L.water_equivalent}: ${hnw.value.toFixed(1)} mm</span>`;
     const rows = [];
     if (ta) rows.push([L.air, `${ta.value.toFixed(1)} °C`]);
     if (tss) rows.push([L.surface, `${tss.value.toFixed(1)} °C`]);
