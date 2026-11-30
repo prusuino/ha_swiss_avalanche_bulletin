@@ -1,6 +1,6 @@
 # Data Source & Attribution
 
-This integration retrieves avalanche bulletin and warning-region data at runtime from the public API of the **WSL Institute for Snow and Avalanche Research SLF** (`aws.slf.ch`), and IMIS station measurements from the official SLF measurement API (`measurement-api.slf.ch`).
+This integration retrieves avalanche bulletin and warning-region data at runtime from the public API of the **WSL Institute for Snow and Avalanche Research SLF** (`aws.slf.ch`), and IMIS station measurements and study plot readings from the official SLF measurement API (`measurement-api.slf.ch`).
 
 That data is licensed under **[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)**, separately from this repository's MIT-licensed source code. The license requires a clearly visible reference to the data source whenever the data is displayed, processed, or otherwise used.
 

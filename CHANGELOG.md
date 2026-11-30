@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.0 — 2026-11-29
+
+- **New: study plots.** Besides the automatic IMIS stations, the SLF runs about 100 manual measuring fields ("Vergleichsstationen"), where an observer reads snow depth, new snow and its water equivalent every morning. Choose **Study plots** when adding the integration to pick any of them as favourites from a list sorted by distance (with the canton). Each plot becomes a device with sensors for snow depth, new snow 24 h and, where it is measured, the water equivalent of the new snow, from the official measurement API, checked every hour. A reading counts as current for 36 hours, so the morning's value stays until the next one is entered; a day without a reading reads unknown. Reconfigure and the Configure dialog change the favourites, a plot that cannot be fetched for twelve hours raises a repair notice, and diagnostics include the plots. In all four languages.
+- **The station card and the dashboard show study plots.** The card, now called *SLF Station* (before: *SLF IMIS Station*; its type `custom:slf-imis-station-card` stays, so existing dashboards keep working), offers study plots in its station picker and shows snow depth, new snow and its water equivalent; the dashboard strategy adds a section per study plot entry. Raise the `?v=` of the card resource to `1.8.0` (see the README) so the browser loads the new file.
+- No change to the bulletin and IMIS entities: their ids, names and values stay as they were.
+
 ## 1.7.2 — 2026-11-23
 
 - **Fixed: the triggers stayed silent after a time without a level.** Home Assistant ignores every change out of "unknown" or "unavailable", and the danger-level sensor has no value outside the season and while the SLF cannot be reached. So *Avalanche danger level reached* never fired for the first bulletin of the winter, nor for a level that rose during an outage, and *Avalanche danger level changed* missed the same. Both triggers now compare with the last level seen before the gap: the first level of the season and a rise during an outage fire, a level that only returns unchanged does not.

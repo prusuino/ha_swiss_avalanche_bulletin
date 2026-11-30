@@ -12,7 +12,7 @@
 
 ![Swiss Avalanche Bulletin](readme_header.png)
 
-A Home Assistant custom integration for the official Swiss **avalanche bulletin**, published by the **WSL Institute for Snow and Avalanche Research (SLF)** — and, independently of it, for the **IMIS measuring stations** of the SLF: snow depth, new snow, temperatures and wind from ~200 automatic high-alpine stations.
+A Home Assistant custom integration for the official Swiss **avalanche bulletin**, published by the **WSL Institute for Snow and Avalanche Research (SLF)** — and, independently of it, for the **IMIS measuring stations** of the SLF (snow depth, new snow, temperatures and wind from ~200 automatic high-alpine stations) and its **study plots** (snow depth and new snow read every morning at ~100 manual measuring fields).
 
 ## Highlights
 
@@ -23,9 +23,10 @@ A Home Assistant custom integration for the official Swiss **avalanche bulletin*
 - **IMIS measuring stations**: about 200 stations in the Alps and the Jura with snow depth, new snow in 24 hours, air and snow-surface temperature, humidity and wind, every 30 minutes from the official measurement API.
 - **A danger map of Switzerland**: the bundled map card colours all warning regions in the European danger scale, marks your locations and names any region you tap.
 - **The bulletin on one card**: level with subdivision, core zone, tomorrow's level and trend, every avalanche problem with its icon, an aspect rose and the elevation band, new snow and snowfall limit, and the SLF's texts to unfold.
-- **A station card and a dashboard**: the bundled "SLF IMIS Station" card with a visual editor, and a dashboard strategy that lays out the map, your locations and stations by itself.
+- **Study plots**: about 100 manual measuring fields, many of them in valleys and villages, with the observer's daily snow depth, new snow and its water equivalent.
+- **A station card and a dashboard**: the bundled "SLF Station" card with a visual editor, and a dashboard strategy that lays out the map, your locations and stations by itself.
 - **Built for the automation editor**: triggers (danger level reached, danger level changed), conditions (danger level at least / below) and a notification blueprint — no templates needed.
-- **No value rather than a stale one**: outside the season, and in regions the bulletin lists without a rating (the lowlands in winter), the bulletin sensors report nothing; a station value counts as current only within 3 hours.
+- **No value rather than a stale one**: outside the season, and in regions the bulletin lists without a rating (the lowlands in winter), the bulletin sensors report nothing; an IMIS value counts as current only within 3 hours, a study plot reading within 36 hours.
 - **Light on the network**: all locations share one bulletin download, and an unchanged bulletin is not downloaded again.
 - **Set up in a minute**: starts from your Home Assistant location, stations are picked from a list sorted by distance; German, English, French and Italian; diagnostics download with your coordinates redacted.
 
@@ -75,6 +76,22 @@ Their entity ids are built from the station code and the same four-character ent
 
 A value is only reported as current if it was measured within the last 3 hours; the `measure_date` attribute tells when the shown value was measured. The sensors of a station that cannot be fetched are `unavailable` until it answers again, and a station that is unreachable when Home Assistant starts gets its sensors as soon as it does — no reload needed.
 
+## Study plots
+
+Study plots ("Vergleichsstationen") are the SLF's manual measuring fields: about 100 sites, many of them in valleys and villages below the IMIS stations, where an observer reads the snow every morning. When adding the integration, choose **"Study plots"** to pick any of them as favourites — the searchable list is sorted by distance from your home location and shows the canton; the favourites can be changed at any time via the integration options.
+
+Each study plot becomes a device with sensors for what it reports, from the same official measurement API:
+
+| Sensor | Study plots |
+|---|---|
+| Snow depth (cm) | every study plot that currently reports |
+| New snow last 24 h (cm) | almost all of them |
+| Water equivalent of the new snow (mm) | those that measure it |
+
+Their entity ids follow the IMIS scheme, `sensor.slf_studyplot_<code>_<xxxx>_<measurement>` — e.g. `sensor.slf_studyplot_5wj0_ab12_snow_height`.
+
+The reading is taken once a day (06:00 UTC) and checked for every hour. It counts as current for 36 hours, so the morning's value stays until the observer has entered the next one; after a day without a reading the sensors read unknown, and `measure_date` tells when the shown value was read. A study plot that cannot be fetched at all is `unavailable`, and after twelve hours a repair notice says so.
+
 ## Bundled cards & dashboard
 
 The integration ships three Lovelace cards in one file, and in the same file a **dashboard strategy** that assembles a complete avalanche dashboard from your config entries at display time:
@@ -83,7 +100,7 @@ The integration ships three Lovelace cards in one file, and in the same file a *
 |---|---|---|
 | **SLF Avalanche Danger Map** (`custom:slf-avalanche-map-card`) | All warning regions of the current bulletin in the colours of the European danger scale (1 green to 5 dark red, grey = no rating); your bulletin locations are outlined and marked; tap a region for its name and level | `title` |
 | **SLF Avalanche Bulletin** (`custom:slf-avalanche-bulletin-card`) | The bulletin of one location: level with subdivision (3−, 3=, 3+), core zone, tomorrow's level and trend, each avalanche problem with an icon, an aspect rose (the slopes concerned, filled) and its elevation band, new snow of the last and next 24 hours, snowfall limit, and the tendency, snowpack and weather texts to unfold | `entity`: the location's danger-level sensor (without it, the first location) |
-| **SLF IMIS Station** (`custom:slf-imis-station-card`) | Snow depth as the hero value, temperatures, wind with direction arrow, measurement age | visual editor |
+| **SLF Station** (`custom:slf-imis-station-card`) | Snow depth as the hero value, new snow, temperatures, wind with direction arrow, measurement age; for a study plot snow depth, new snow and its water equivalent | visual editor |
 
 The two bulletin cards follow the Home Assistant language and read the bulletin from the integration (`/api/slf_avalanche/bulletin`, for logged-in users only), which answers from its shared download — a card adds no request to the SLF. The problem icons are Material Design Icons chosen for this integration, not the official EAWS pictograms. Every card carries the required SLF attribution.
 
@@ -99,10 +116,10 @@ The card file is served by the integration, but you register it as a Lovelace re
 
 | Field | Value |
 |---|---|
-| URL | `/slf_avalanche/static/slf-imis-card.js?v=1.7.1` |
+| URL | `/slf_avalanche/static/slf-imis-card.js?v=1.8.0` |
 | Resource type | JavaScript module |
 
-Then reload the page (Ctrl/Cmd+Shift+R). The card appears as **SLF IMIS Station** in the normal card picker, with its visual editor; the same file also contains the [dashboard strategy](#dashboard), so this one resource covers both.
+Then reload the page (Ctrl/Cmd+Shift+R). The card appears as **SLF Station** in the normal card picker, with its visual editor — its station picker lists your IMIS stations and study plots alike; the same file also contains the [dashboard strategy](#dashboard), so this one resource covers both.
 
 > **After updating the integration:** the card file is served with long-lived cache headers, so your browser may keep the old copy. The `?v=` part of the URL is only there to defeat that cache — if a new feature does not show up after an update, raise it to the new version (or do a hard reload, Ctrl+F5 / Cmd+Shift+R).
 
@@ -128,7 +145,8 @@ You get one **Avalanches** view (two columns) with:
 
 - the **danger map** across the top, when there is at least one bulletin location;
 - one full-width section per **bulletin location** — a heading named after the location's device, with the current danger level as a badge, then the bulletin card of that location (outside the season it says that there is no bulletin);
-- one full-width section per **IMIS entry** — "IMIS measuring stations" with a station card per favourite, two side by side.
+- one full-width section per **IMIS entry** — "IMIS measuring stations" with a station card per favourite, two side by side;
+- one full-width section per **study plot entry** — "Study plots", laid out the same way.
 
 The strategy also appears under **+ Add dashboard** as *Swiss Avalanche Bulletin*, which does the same thing without the raw editor.
 
@@ -170,11 +188,18 @@ That view is regenerated like the full dashboard is, so new config entries still
 
 ### Building it yourself
 
-Add the cards wherever you like. An IMIS station card takes the station part of the station's entity ids: the lower-case station code followed by the four-character entry part, e.g. `slf2_ab12` — or just `slf2` for entries created before 1.3.0. The card's visual editor lists the stations it finds, so you rarely have to type it:
+Add the cards wherever you like. A station card takes the station part of the station's entity ids: the lower-case station code followed by the four-character entry part, e.g. `slf2_ab12` — or just `slf2` for entries created before 1.3.0. The card's visual editor lists the stations it finds, so you rarely have to type it:
 
 ```yaml
 type: custom:slf-imis-station-card
 station: slf2_ab12
+```
+
+For a study plot, put `studyplot/` in front of the station part:
+
+```yaml
+type: custom:slf-imis-station-card
+station: studyplot/5wj0_ab12
 ```
 
 For a bulletin location, plain tile cards on the two sensors work well:
@@ -256,11 +281,11 @@ The integration is listed in the Marketplace default catalog (formerly the HACS 
 
 1. Go to **Settings → Devices & Services → Add Integration**.
 2. Search for **"Swiss Avalanche Bulletin (SLF)"**.
-3. Choose what to set up: **avalanche bulletin for a location** or **IMIS measuring stations**.
-4. Bulletin: latitude/longitude default to your Home Assistant home location — adjust if you want a different location (e.g. a specific mountain area), and optionally give it a label. Stations: pick any stations from the searchable list.
+3. Choose what to set up: **avalanche bulletin for a location**, **IMIS measuring stations** or **study plots**.
+4. Bulletin: latitude/longitude default to your Home Assistant home location — adjust if you want a different location (e.g. a specific mountain area), and optionally give it a label. Stations and study plots: pick any of them from the searchable list.
 5. Done. Add the integration again for additional locations or station sets.
 
-**Changing an entry later.** Open the entry's menu (⋮) under **Settings → Devices & Services → Swiss Avalanche Bulletin (SLF)** and choose **Reconfigure**: a bulletin entry takes a new location or label, an IMIS entry another set of stations (the **Configure** dialog of an IMIS entry does the same). Entities keep their ids and history; devices of removed stations are deleted.
+**Changing an entry later.** Open the entry's menu (⋮) under **Settings → Devices & Services → Swiss Avalanche Bulletin (SLF)** and choose **Reconfigure**: a bulletin entry takes a new location or label, an IMIS or study plot entry another set of stations (its **Configure** dialog does the same). Entities keep their ids and history; devices of removed stations are deleted.
 
 ## Data source & license
 
@@ -278,10 +303,10 @@ The integration declares **Bronze** on the [Home Assistant integration quality s
 
 ## Notes
 
-- **Repairs.** When the SLF service has not answered for several refreshes in a row, when the SLF knows no warning region for a location, or when an IMIS station could not be fetched for six hours, a notice appears under **Settings → Repairs** that says what happened and what to do; it disappears on its own once the data is back.
+- **Repairs.** When the SLF service has not answered for several refreshes in a row, when the SLF knows no warning region for a location, when an IMIS station could not be fetched for six hours, or a study plot for twelve hours, a notice appears under **Settings → Repairs** that says what happened and what to do; it disappears on its own once the data is back.
 - Only relevant for locations in or near Switzerland — the SLF's ~150 warning regions cover the country and adjacent border areas.
 - This integration is unofficial and not affiliated with, endorsed by, or supported by the SLF. It only reads their published open data.
-- If the SLF API is unreachable or its format changes, entities become `unavailable` rather than reporting a stale or incorrect value. The sensors of a single IMIS station that cannot be fetched become `unavailable` on their own while the other stations keep updating.
+- If the SLF API is unreachable or its format changes, entities become `unavailable` rather than reporting a stale or incorrect value. The sensors of a single IMIS station or study plot that cannot be fetched become `unavailable` on their own while the other stations keep updating.
 - **This is informational only.** Avalanche danger assessment requires proper training and terrain judgment. Never use this integration as your sole basis for backcountry travel decisions — always consult the official bulletin at [slf.ch](https://www.slf.ch/en/avalanche-bulletin-and-snow-situation/) directly.
 - **Download diagnostics** (entry menu under **Settings → Devices & services**) gives the entry's configuration, what the integration last fetched and the current state of its entities, with coordinates, credentials and the entry's title and unique id redacted. Entity ids and names stay readable and can contain a place or stop name, so look through the file before attaching it to a public issue.
 
