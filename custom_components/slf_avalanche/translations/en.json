@@ -177,5 +177,80 @@
       "title": "Swiss Avalanche Bulletin: study plot {station} not reachable",
       "description": "The readings of study plot {station} ({code}) could not be fetched for twelve hours. The study plot may have been closed or removed from the network. Its sensors stay unavailable. Replace it with Configure or Reconfigure in the entry's menu; this notice disappears when the study plot answers again. A day without a reading is not reported here: the sensors then read unknown."
     }
+  },
+  "entity": {
+    "sensor": {
+      "danger_level": {
+        "name": "Danger Level"
+      },
+      "region": {
+        "name": "Warning Region"
+      },
+      "problem": {
+        "name": "Avalanche Problem {n}"
+      },
+      "danger_level_tomorrow": {
+        "name": "Danger Level Tomorrow"
+      },
+      "trend": {
+        "name": "Danger Trend"
+      },
+      "new_snow_forecast": {
+        "name": "New Snow Forecast 24 h"
+      },
+      "new_snow_last_24h": {
+        "name": "New Snow Last 24 h"
+      },
+      "snowfall_limit": {
+        "name": "Snowfall Limit"
+      },
+      "wind_forecast": {
+        "name": "Wind Forecast"
+      },
+      "temperature_forecast": {
+        "name": "Maximum Temperature Forecast"
+      },
+      "snow_height": {
+        "name": "Snow Depth"
+      },
+      "new_snow_1d": {
+        "name": "New Snow 24 h"
+      },
+      "new_snow_water_equivalent": {
+        "name": "New Snow Water Equivalent 24 h"
+      },
+      "air_temperature": {
+        "name": "Air Temperature"
+      },
+      "snow_surface_temperature": {
+        "name": "Snow Surface Temperature"
+      },
+      "humidity": {
+        "name": "Humidity"
+      },
+      "wind_speed": {
+        "name": "Wind Speed"
+      },
+      "wind_gust": {
+        "name": "Wind Gusts"
+      },
+      "wind_direction": {
+        "name": "Wind Direction"
+      }
+    }
+  },
+  "exceptions": {
+    "no_region": {
+      "message": "The SLF knows no warning region for these coordinates."
+    },
+    "region_lookup_failed": {
+      "message": "The SLF warning region could not be determined: {error}"
+    },
+    "bulletin_unreachable": {
+      "message": "The SLF avalanche bulletin could not be fetched: {error}"
+    },
+    "no_station_reachable": {
+      "message": "None of the selected stations could be reached."
+    }
   }
 }

@@ -1,11 +1,11 @@
-"""Runtime string localization (entity names, device info, danger/problem text).
+"""Runtime string localization (device info, entry titles, danger/problem text).
 
-Home Assistant's built-in translation system (strings.json / translations/*.json)
-only covers config/options flow text. Entity names, device info, and the
-danger-level / avalanche-problem display text are set directly by this
-integration's Python code and are not covered by that mechanism, so we do our
-own minimal lookup here, keyed by hass.config.language. Falls back to English
-for any language we don't have strings for.
+Entity names, config flow texts, repair notices and error messages come from
+Home Assistant's translation files (strings.json / translations/*.json).
+Device names, the titles of new entries and the danger-level, trend and
+avalanche-problem texts shown as sensor states are set by this integration's
+Python code, so they are looked up here, keyed by hass.config.language, with
+English as the fallback.
 
 Danger-level and problem-type labels follow the official multilingual EAWS
 (European Avalanche Warning Services) terminology used across Alpine avalanche
@@ -36,69 +36,9 @@ STRINGS: dict[str, dict[str, str]] = {
         "fr": "Bulletin d'avalanches",
         "it": "Bollettino valanghe",
     },
-    "danger_level_sensor_name": {
-        "de": "Lawinen-Gefahrenstufe",
-        "en": "Avalanche Danger Level",
-        "fr": "Degré de danger d'avalanche",
-        "it": "Grado di pericolo valanghe",
-    },
-    "region_sensor_name": {
-        "de": "Lawinen-Warnregion",
-        "en": "Avalanche Warning Region",
-        "fr": "Région d'avertissement d'avalanche",
-        "it": "Regione di allerta valanghe",
-    },
-    "tomorrow_sensor_name": {
-        "de": "Lawinen-Gefahrenstufe morgen",
-        "en": "Avalanche Danger Level Tomorrow",
-        "fr": "Degré de danger d'avalanche demain",
-        "it": "Grado di pericolo valanghe domani",
-    },
-    "trend_sensor_name": {
-        "de": "Lawinen-Gefahr Tendenz",
-        "en": "Avalanche Danger Trend",
-        "fr": "Tendance du danger d'avalanche",
-        "it": "Tendenza del pericolo valanghe",
-    },
     "trend_increasing": {"de": "Zunehmend", "en": "Increasing", "fr": "En hausse", "it": "In aumento"},
     "trend_steady": {"de": "Gleichbleibend", "en": "Steady", "fr": "Stable", "it": "Stabile"},
     "trend_decreasing": {"de": "Abnehmend", "en": "Decreasing", "fr": "En baisse", "it": "In diminuzione"},
-    "new_snow_forecast_sensor_name": {
-        "de": "Neuschnee Prognose 24 h",
-        "en": "New Snow Forecast 24 h",
-        "fr": "Neige fraîche prévue 24 h",
-        "it": "Neve fresca prevista 24 h",
-    },
-    "new_snow_last_24h_sensor_name": {
-        "de": "Neuschnee letzte 24 h",
-        "en": "New Snow Last 24 h",
-        "fr": "Neige fraîche dernières 24 h",
-        "it": "Neve fresca ultime 24 h",
-    },
-    "snowfall_limit_sensor_name": {
-        "de": "Schneefallgrenze",
-        "en": "Snowfall Limit",
-        "fr": "Limite des chutes de neige",
-        "it": "Limite delle nevicate",
-    },
-    "wind_forecast_sensor_name": {
-        "de": "Wind Prognose",
-        "en": "Wind Forecast",
-        "fr": "Vent prévu",
-        "it": "Vento previsto",
-    },
-    "temperature_forecast_sensor_name": {
-        "de": "Höchsttemperatur Prognose",
-        "en": "Maximum Temperature Forecast",
-        "fr": "Température maximale prévue",
-        "it": "Temperatura massima prevista",
-    },
-    "problem_sensor_name": {
-        "de": "Lawinenproblem {n}",
-        "en": "Avalanche Problem {n}",
-        "fr": "Problème d'avalanche {n}",
-        "it": "Problema valanghe {n}",
-    },
     "imis_device_name": {
         "de": "IMIS-Station {name}",
         "en": "IMIS Station {name}",
@@ -110,54 +50,6 @@ STRINGS: dict[str, dict[str, str]] = {
         "en": "IMIS Measuring Station",
         "fr": "Station de mesure IMIS",
         "it": "Stazione di misura IMIS",
-    },
-    "imis_snow_height": {
-        "de": "Schneehöhe",
-        "en": "Snow Depth",
-        "fr": "Hauteur de neige",
-        "it": "Altezza della neve",
-    },
-    "imis_new_snow_1d": {
-        "de": "Neuschnee 24 h",
-        "en": "New Snow 24 h",
-        "fr": "Neige fraîche 24 h",
-        "it": "Neve fresca 24 h",
-    },
-    "imis_air_temperature": {
-        "de": "Lufttemperatur",
-        "en": "Air Temperature",
-        "fr": "Température de l'air",
-        "it": "Temperatura dell'aria",
-    },
-    "imis_snow_surface_temperature": {
-        "de": "Schneeoberflächentemperatur",
-        "en": "Snow Surface Temperature",
-        "fr": "Température de surface de la neige",
-        "it": "Temperatura della superficie della neve",
-    },
-    "imis_humidity": {
-        "de": "Luftfeuchtigkeit",
-        "en": "Humidity",
-        "fr": "Humidité de l'air",
-        "it": "Umidità dell'aria",
-    },
-    "imis_wind_speed": {
-        "de": "Windgeschwindigkeit",
-        "en": "Wind Speed",
-        "fr": "Vitesse du vent",
-        "it": "Velocità del vento",
-    },
-    "imis_wind_gust": {
-        "de": "Windböen",
-        "en": "Wind Gusts",
-        "fr": "Rafales de vent",
-        "it": "Raffiche di vento",
-    },
-    "imis_wind_direction": {
-        "de": "Windrichtung",
-        "en": "Wind Direction",
-        "fr": "Direction du vent",
-        "it": "Direzione del vento",
     },
     "study_plot_entry_title": {
         "de": "Messfeld",
@@ -176,24 +68,6 @@ STRINGS: dict[str, dict[str, str]] = {
         "en": "Manual Study Plot",
         "fr": "Champ de mesure manuel",
         "it": "Campo di misura manuale",
-    },
-    "sp_snow_height": {
-        "de": "Schneehöhe",
-        "en": "Snow Depth",
-        "fr": "Hauteur de neige",
-        "it": "Altezza della neve",
-    },
-    "sp_new_snow_1d": {
-        "de": "Neuschnee 24 h",
-        "en": "New Snow 24 h",
-        "fr": "Neige fraîche 24 h",
-        "it": "Neve fresca 24 h",
-    },
-    "sp_new_snow_water_equivalent": {
-        "de": "Wasserwert Neuschnee 24 h",
-        "en": "New Snow Water Equivalent 24 h",
-        "fr": "Équivalent en eau de la neige fraîche 24 h",
-        "it": "Equivalente in acqua della neve fresca 24 h",
     },
 }
 

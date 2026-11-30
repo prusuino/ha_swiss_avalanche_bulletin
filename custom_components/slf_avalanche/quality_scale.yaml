@@ -23,7 +23,9 @@ rules:
   docs-removal-instructions: done
   entity-event-setup: done
   entity-unique-id: done
-  has-entity-name: done
+  has-entity-name:
+    status: done
+    comment: Every entity has has_entity_name and a translation key; its name follows the device name.
   runtime-data:
     status: done
     comment: RuntimeData with the bulletin, IMIS and study plot coordinators is entry.runtime_data.
@@ -41,11 +43,15 @@ rules:
   entity-unavailable: done
   integration-owner: done
   log-when-unavailable: done
-  parallel-updates: todo
+  parallel-updates:
+    status: done
+    comment: PARALLEL_UPDATES = 0 in sensor.py; the coordinators fetch, the entities only read.
   reauthentication-flow:
     status: exempt
     comment: The open data needs no credentials.
-  test-coverage: todo
+  test-coverage:
+    status: done
+    comment: 97 % with branches; the test workflow fails below 95 %.
 
   # Gold
   devices: done
@@ -68,12 +74,18 @@ rules:
     comment: One device per favourite station; devices of stations no longer selected are removed on setup.
   entity-category: done
   entity-device-class: done
-  entity-disabled-by-default: todo
+  entity-disabled-by-default:
+    status: done
+    comment: The wind and temperature forecast of a bulletin location are disabled by default; all other sensors are what the bundled cards show.
   entity-translations:
-    status: todo
-    comment: Entity names come from the integration's own localization helper, not from translation keys.
-  exception-translations: todo
-  icon-translations: done
+    status: done
+    comment: Names from entity.sensor.<key>.name in German, English, French and Italian. The danger, trend and problem texts shown as states stay with localization.py, so existing automations keep their values.
+  exception-translations:
+    status: done
+    comment: Every UpdateFailed carries a translation key (exceptions in strings.json).
+  icon-translations:
+    status: done
+    comment: Entity icons in icons.json under entity.sensor, next to those of the triggers and conditions.
   reconfiguration-flow: done
   repair-issues: done
   stale-devices: done

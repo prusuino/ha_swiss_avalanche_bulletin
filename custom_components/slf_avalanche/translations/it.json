@@ -177,5 +177,80 @@
       "title": "Bollettino valanghe SLF: campo di misura {station} non raggiungibile",
       "description": "I rilevamenti del campo di misura {station} ({code}) non hanno potuto essere recuperati per dodici ore. Il campo potrebbe essere stato chiuso o rimosso dalla rete. I suoi sensori restano non disponibili. Sostituiscilo con «Configura» o «Riconfigura» nel menu della voce; questo avviso scompare appena il campo risponde di nuovo. Un giorno senza rilevamento non viene segnalato qui: i sensori indicano allora «sconosciuto»."
     }
+  },
+  "entity": {
+    "sensor": {
+      "danger_level": {
+        "name": "Grado di pericolo"
+      },
+      "region": {
+        "name": "Regione di allerta"
+      },
+      "problem": {
+        "name": "Problema valanghe {n}"
+      },
+      "danger_level_tomorrow": {
+        "name": "Grado di pericolo domani"
+      },
+      "trend": {
+        "name": "Tendenza del pericolo"
+      },
+      "new_snow_forecast": {
+        "name": "Neve fresca prevista 24 h"
+      },
+      "new_snow_last_24h": {
+        "name": "Neve fresca ultime 24 h"
+      },
+      "snowfall_limit": {
+        "name": "Limite delle nevicate"
+      },
+      "wind_forecast": {
+        "name": "Vento previsto"
+      },
+      "temperature_forecast": {
+        "name": "Temperatura massima prevista"
+      },
+      "snow_height": {
+        "name": "Altezza della neve"
+      },
+      "new_snow_1d": {
+        "name": "Neve fresca 24 h"
+      },
+      "new_snow_water_equivalent": {
+        "name": "Equivalente in acqua della neve fresca 24 h"
+      },
+      "air_temperature": {
+        "name": "Temperatura dell'aria"
+      },
+      "snow_surface_temperature": {
+        "name": "Temperatura della superficie della neve"
+      },
+      "humidity": {
+        "name": "Umidità dell'aria"
+      },
+      "wind_speed": {
+        "name": "Velocità del vento"
+      },
+      "wind_gust": {
+        "name": "Raffiche di vento"
+      },
+      "wind_direction": {
+        "name": "Direzione del vento"
+      }
+    }
+  },
+  "exceptions": {
+    "no_region": {
+      "message": "L'SLF non conosce alcuna regione di allerta per queste coordinate."
+    },
+    "region_lookup_failed": {
+      "message": "Non è stato possibile determinare la regione di allerta dell'SLF: {error}"
+    },
+    "bulletin_unreachable": {
+      "message": "Non è stato possibile scaricare il bollettino valanghe dell'SLF: {error}"
+    },
+    "no_station_reachable": {
+      "message": "Nessuna delle stazioni selezionate è raggiungibile."
+    }
   }
 }

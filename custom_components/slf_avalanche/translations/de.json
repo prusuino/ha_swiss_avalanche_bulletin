@@ -177,5 +177,80 @@
       "title": "SLF Lawinenbulletin: Messfeld {station} nicht erreichbar",
       "description": "Die Ablesungen des Messfelds {station} ({code}) konnten zwölf Stunden lang nicht abgerufen werden. Das Messfeld wurde möglicherweise aufgehoben oder aus dem Netz genommen. Seine Sensoren bleiben nicht verfügbar. Ersetze es über „Konfigurieren“ oder „Neu konfigurieren“ im Menü des Eintrags; dieser Hinweis verschwindet, sobald das Messfeld wieder antwortet. Ein Tag ohne Ablesung wird hier nicht gemeldet: Die Sensoren zeigen dann „unbekannt“."
     }
+  },
+  "entity": {
+    "sensor": {
+      "danger_level": {
+        "name": "Gefahrenstufe"
+      },
+      "region": {
+        "name": "Warnregion"
+      },
+      "problem": {
+        "name": "Lawinenproblem {n}"
+      },
+      "danger_level_tomorrow": {
+        "name": "Gefahrenstufe morgen"
+      },
+      "trend": {
+        "name": "Tendenz der Gefahr"
+      },
+      "new_snow_forecast": {
+        "name": "Neuschnee Prognose 24 h"
+      },
+      "new_snow_last_24h": {
+        "name": "Neuschnee letzte 24 h"
+      },
+      "snowfall_limit": {
+        "name": "Schneefallgrenze"
+      },
+      "wind_forecast": {
+        "name": "Wind Prognose"
+      },
+      "temperature_forecast": {
+        "name": "Höchsttemperatur Prognose"
+      },
+      "snow_height": {
+        "name": "Schneehöhe"
+      },
+      "new_snow_1d": {
+        "name": "Neuschnee 24 h"
+      },
+      "new_snow_water_equivalent": {
+        "name": "Wasserwert Neuschnee 24 h"
+      },
+      "air_temperature": {
+        "name": "Lufttemperatur"
+      },
+      "snow_surface_temperature": {
+        "name": "Schneeoberflächentemperatur"
+      },
+      "humidity": {
+        "name": "Luftfeuchtigkeit"
+      },
+      "wind_speed": {
+        "name": "Windgeschwindigkeit"
+      },
+      "wind_gust": {
+        "name": "Windböen"
+      },
+      "wind_direction": {
+        "name": "Windrichtung"
+      }
+    }
+  },
+  "exceptions": {
+    "no_region": {
+      "message": "Das SLF kennt für diese Koordinaten keine Warnregion."
+    },
+    "region_lookup_failed": {
+      "message": "Die SLF-Warnregion konnte nicht bestimmt werden: {error}"
+    },
+    "bulletin_unreachable": {
+      "message": "Das SLF-Lawinenbulletin konnte nicht abgerufen werden: {error}"
+    },
+    "no_station_reachable": {
+      "message": "Keine der ausgewählten Stationen ist erreichbar."
+    }
   }
 }

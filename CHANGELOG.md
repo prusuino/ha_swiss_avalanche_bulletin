@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.9.0 — 2026-11-30
+
+- **Quality scale: Gold.** The integration now meets the Silver and Gold rules of the Home Assistant integration quality scale (before: Bronze).
+- **Changed: entity names follow the device.** Every sensor now takes its name from Home Assistant's translation files and is shown with its device in front, as Home Assistant does for all newer integrations: *Swiss Avalanche Bulletin (Davos) Danger Level* instead of *Avalanche Danger Level*, *IMIS Station Weissfluhjoch (WFJ2) Snow Depth* instead of *Snow Depth*. Entity ids, values, attributes and history stay as they are, so automations, dashboards and the bundled cards keep working; only a name you see in a list or on a tile can read differently. A name you set yourself is kept.
+- **Icons and error messages from the translation files.** The sensor icons moved to `icons.json`, and the messages for a failed update (no warning region for the coordinates, the bulletin or all stations unreachable) are translated into German, English, French and Italian.
+- **More tests.** The tests now cover 97 % of the code, including the repair notices, the diagnostics download and what happens when the SLF or a station does not answer; the test workflow fails below 95 %.
+
 ## 1.8.0 — 2026-11-30
 
 The study plots were contributed by @cnb2412 (#3) — thank you!

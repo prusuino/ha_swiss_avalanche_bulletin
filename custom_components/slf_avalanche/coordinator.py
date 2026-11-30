@@ -38,7 +38,11 @@ async def async_resolve_sector(hass: HomeAssistant, lat: float, lon: float) -> d
     params = {"lat": lat, "lon": lon, "date": dt_util.now().date().isoformat()}
     async with session.get(SECTOR_URL, params=params, timeout=25) as resp:
         if resp.status == 404:
-            raise UpdateFailed("No SLF warning region found for these coordinates")
+            raise UpdateFailed(
+                "No SLF warning region found for these coordinates",
+                translation_domain=DOMAIN,
+                translation_key="no_region",
+            )
         resp.raise_for_status()
         data = await resp.json(content_type=None)
     return {"sector_id": data["sector_id"], "sector_name": data["sector_name"]}
@@ -85,7 +89,12 @@ class SlfAvalancheCoordinator(DataUpdateCoordinator[dict]):
             except API_ERRORS as err:
                 if self.issues:
                     self.issues.failure("unreachable", {"host": "aws.slf.ch"})
-                raise UpdateFailed(f"Could not determine the SLF warning region: {err}") from err
+                raise UpdateFailed(
+                    f"Could not determine the SLF warning region: {err}",
+                    translation_domain=DOMAIN,
+                    translation_key="region_lookup_failed",
+                    translation_placeholders={"error": str(err)},
+                ) from err
             if self.issues:
                 self.issues.clear("region_unknown")
 
@@ -94,7 +103,12 @@ class SlfAvalancheCoordinator(DataUpdateCoordinator[dict]):
         except API_ERRORS as err:
             if self.issues:
                 self.issues.failure("unreachable", {"host": "aws.slf.ch"})
-            raise UpdateFailed(f"SLF bulletin unreachable: {err}") from err
+            raise UpdateFailed(
+                f"SLF bulletin unreachable: {err}",
+                translation_domain=DOMAIN,
+                translation_key="bulletin_unreachable",
+                translation_placeholders={"error": str(err)},
+            ) from err
         if self.issues:
             self.issues.clear("unreachable")
 
@@ -182,7 +196,11 @@ class _StationCoordinator(DataUpdateCoordinator[dict]):
         if self.stations and not result:
             if self.issues:
                 self.issues.failure("unreachable", {"host": "measurement-api.slf.ch"})
-            raise UpdateFailed(f"No {self._kind} reachable")
+            raise UpdateFailed(
+                f"No {self._kind} reachable",
+                translation_domain=DOMAIN,
+                translation_key="no_station_reachable",
+            )
         if self.issues:
             self.issues.clear("unreachable")
         return result

@@ -14,5 +14,54 @@
     "is_danger_level_below": {
       "condition": "mdi:alert-octagon-outline"
     }
+  },
+  "entity": {
+    "sensor": {
+      "danger_level": {
+        "default": "mdi:alert-octagon-outline"
+      },
+      "region": {
+        "default": "mdi:map-marker-radius-outline"
+      },
+      "problem": {
+        "default": "mdi:snowflake-alert"
+      },
+      "danger_level_tomorrow": {
+        "default": "mdi:alert-octagon-outline"
+      },
+      "trend": {
+        "default": "mdi:trending-up"
+      },
+      "new_snow_forecast": {
+        "default": "mdi:weather-snowy"
+      },
+      "new_snow_last_24h": {
+        "default": "mdi:snowflake"
+      },
+      "snowfall_limit": {
+        "default": "mdi:image-filter-hdr"
+      },
+      "wind_forecast": {
+        "default": "mdi:weather-windy"
+      },
+      "snow_height": {
+        "default": "mdi:snowflake"
+      },
+      "new_snow_1d": {
+        "default": "mdi:weather-snowy"
+      },
+      "new_snow_water_equivalent": {
+        "default": "mdi:water"
+      },
+      "snow_surface_temperature": {
+        "default": "mdi:thermometer-low"
+      },
+      "wind_gust": {
+        "default": "mdi:weather-windy"
+      },
+      "wind_direction": {
+        "default": "mdi:compass-outline"
+      }
+    }
   }
 }

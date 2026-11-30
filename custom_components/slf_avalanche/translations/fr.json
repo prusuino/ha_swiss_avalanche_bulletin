@@ -177,5 +177,80 @@
       "title": "Bulletin d'avalanches SLF : champ de mesure {station} injoignable",
       "description": "Les relevés du champ de mesure {station} ({code}) n'ont pas pu être récupérés pendant douze heures. Le champ a peut-être été fermé ou retiré du réseau. Ses capteurs restent indisponibles. Remplacez-le via « Configurer » ou « Reconfigurer » dans le menu de l'entrée ; cet avis disparaît dès que le champ répond de nouveau. Un jour sans relevé n'est pas signalé ici : les capteurs indiquent alors « inconnu »."
     }
+  },
+  "entity": {
+    "sensor": {
+      "danger_level": {
+        "name": "Degré de danger"
+      },
+      "region": {
+        "name": "Région d'avertissement"
+      },
+      "problem": {
+        "name": "Problème d'avalanche {n}"
+      },
+      "danger_level_tomorrow": {
+        "name": "Degré de danger demain"
+      },
+      "trend": {
+        "name": "Tendance du danger"
+      },
+      "new_snow_forecast": {
+        "name": "Neige fraîche prévue 24 h"
+      },
+      "new_snow_last_24h": {
+        "name": "Neige fraîche dernières 24 h"
+      },
+      "snowfall_limit": {
+        "name": "Limite des chutes de neige"
+      },
+      "wind_forecast": {
+        "name": "Vent prévu"
+      },
+      "temperature_forecast": {
+        "name": "Température maximale prévue"
+      },
+      "snow_height": {
+        "name": "Hauteur de neige"
+      },
+      "new_snow_1d": {
+        "name": "Neige fraîche 24 h"
+      },
+      "new_snow_water_equivalent": {
+        "name": "Équivalent en eau de la neige fraîche 24 h"
+      },
+      "air_temperature": {
+        "name": "Température de l'air"
+      },
+      "snow_surface_temperature": {
+        "name": "Température de surface de la neige"
+      },
+      "humidity": {
+        "name": "Humidité de l'air"
+      },
+      "wind_speed": {
+        "name": "Vitesse du vent"
+      },
+      "wind_gust": {
+        "name": "Rafales de vent"
+      },
+      "wind_direction": {
+        "name": "Direction du vent"
+      }
+    }
+  },
+  "exceptions": {
+    "no_region": {
+      "message": "Le SLF ne connaît aucune région d'avertissement pour ces coordonnées."
+    },
+    "region_lookup_failed": {
+      "message": "La région d'avertissement du SLF n'a pas pu être déterminée : {error}"
+    },
+    "bulletin_unreachable": {
+      "message": "Le bulletin d'avalanches du SLF n'a pas pu être récupéré : {error}"
+    },
+    "no_station_reachable": {
+      "message": "Aucune des stations sélectionnées n'est joignable."
+    }
   }
 }

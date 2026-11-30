@@ -34,29 +34,31 @@ from .coordinator import ImisCoordinator, SlfAvalancheCoordinator, StudyPlotCoor
 from .device import device_info
 from .localization import danger_level_text, problem_type_text, t
 
+# The coordinators fetch; the entities only read their data.
+PARALLEL_UPDATES = 0
+
 ATTRIBUTION = "Data: WSL Institute for Snow and Avalanche Research SLF (CC BY 4.0)"
 
-# Sensor key -> (unit, device_class, state_class, icon)
+# Sensor key -> (unit, device_class, state_class); names and icons come from the translation key
 IMIS_SENSOR_TYPES: dict[str, tuple] = {
-    "snow_height": (UnitOfLength.CENTIMETERS, None, SensorStateClass.MEASUREMENT, "mdi:snowflake"),
-    "new_snow_1d": (UnitOfLength.CENTIMETERS, None, SensorStateClass.MEASUREMENT, "mdi:weather-snowy"),
-    "air_temperature": (UnitOfTemperature.CELSIUS, SensorDeviceClass.TEMPERATURE, SensorStateClass.MEASUREMENT, None),
-    "snow_surface_temperature": (UnitOfTemperature.CELSIUS, SensorDeviceClass.TEMPERATURE, SensorStateClass.MEASUREMENT, "mdi:thermometer-low"),
-    "humidity": (PERCENTAGE, SensorDeviceClass.HUMIDITY, SensorStateClass.MEASUREMENT, None),
-    "wind_speed": (UnitOfSpeed.METERS_PER_SECOND, SensorDeviceClass.WIND_SPEED, SensorStateClass.MEASUREMENT, None),
-    "wind_gust": (UnitOfSpeed.METERS_PER_SECOND, SensorDeviceClass.WIND_SPEED, SensorStateClass.MEASUREMENT, "mdi:weather-windy"),
-    "wind_direction": (DEGREE, None, SensorStateClass.MEASUREMENT, "mdi:compass-outline"),
+    "snow_height": (UnitOfLength.CENTIMETERS, None, SensorStateClass.MEASUREMENT),
+    "new_snow_1d": (UnitOfLength.CENTIMETERS, None, SensorStateClass.MEASUREMENT),
+    "air_temperature": (UnitOfTemperature.CELSIUS, SensorDeviceClass.TEMPERATURE, SensorStateClass.MEASUREMENT),
+    "snow_surface_temperature": (UnitOfTemperature.CELSIUS, SensorDeviceClass.TEMPERATURE, SensorStateClass.MEASUREMENT),
+    "humidity": (PERCENTAGE, SensorDeviceClass.HUMIDITY, SensorStateClass.MEASUREMENT),
+    "wind_speed": (UnitOfSpeed.METERS_PER_SECOND, SensorDeviceClass.WIND_SPEED, SensorStateClass.MEASUREMENT),
+    "wind_gust": (UnitOfSpeed.METERS_PER_SECOND, SensorDeviceClass.WIND_SPEED, SensorStateClass.MEASUREMENT),
+    "wind_direction": (DEGREE, None, SensorStateClass.MEASUREMENT),
 }
 
 # Study plots: one manual reading a day.
 STUDY_PLOT_SENSOR_TYPES: dict[str, tuple] = {
-    "snow_height": (UnitOfLength.CENTIMETERS, None, SensorStateClass.MEASUREMENT, "mdi:snowflake"),
-    "new_snow_1d": (UnitOfLength.CENTIMETERS, None, SensorStateClass.MEASUREMENT, "mdi:weather-snowy"),
+    "snow_height": (UnitOfLength.CENTIMETERS, None, SensorStateClass.MEASUREMENT),
+    "new_snow_1d": (UnitOfLength.CENTIMETERS, None, SensorStateClass.MEASUREMENT),
     "new_snow_water_equivalent": (
         UnitOfPrecipitationDepth.MILLIMETERS,
         SensorDeviceClass.PRECIPITATION,
         SensorStateClass.MEASUREMENT,
-        "mdi:water",
     ),
 }
 
@@ -82,7 +84,7 @@ async def async_setup_entry(
             hass, entry, data.imis, async_add_entities, ImisMeasurementSensor
         )
 
-    if getattr(data, "study_plot", None) is not None:
+    if data.study_plot is not None:
         _async_setup_station_sensors(
             hass, entry, data.study_plot, async_add_entities, StudyPlotSensor
         )
@@ -159,9 +161,9 @@ def _entry_suffix(entry: ConfigEntry) -> str:
 class SlfDangerLevelSensor(CoordinatorEntity[SlfAvalancheCoordinator], SensorEntity):
     """Current avalanche danger level (1-5) for the configured region."""
 
-    _attr_has_entity_name = False
+    _attr_has_entity_name = True
     _attr_attribution = ATTRIBUTION
-    _attr_icon = "mdi:alert-octagon-outline"
+    _attr_translation_key = "danger_level"
     # The bulletin texts change once a day and would fill the recorder.
     _unrecorded_attributes = frozenset(
         {"core_zone", "tendency", "snowpack", "weather_review", "weather_forecast", "danger_ratings_raw"}
@@ -171,7 +173,6 @@ class SlfDangerLevelSensor(CoordinatorEntity[SlfAvalancheCoordinator], SensorEnt
         self, hass: HomeAssistant, coordinator: SlfAvalancheCoordinator, entry: ConfigEntry
     ) -> None:
         super().__init__(coordinator)
-        self._attr_name = t("danger_level_sensor_name", hass)
         self._attr_unique_id = f"{entry.entry_id}_danger_level"
         self._attr_device_info = device_info(hass, entry)
         self.entity_id = f"sensor.slf_avalanche_danger_level_{_slug(entry)}_{_entry_suffix(entry)}"
@@ -206,15 +207,14 @@ class SlfDangerLevelSensor(CoordinatorEntity[SlfAvalancheCoordinator], SensorEnt
 class SlfRegionSensor(CoordinatorEntity[SlfAvalancheCoordinator], SensorEntity):
     """Shows the SLF warning region determined for the configured coordinates."""
 
-    _attr_has_entity_name = False
+    _attr_has_entity_name = True
     _attr_attribution = ATTRIBUTION
-    _attr_icon = "mdi:map-marker-radius-outline"
+    _attr_translation_key = "region"
 
     def __init__(
         self, hass: HomeAssistant, coordinator: SlfAvalancheCoordinator, entry: ConfigEntry
     ) -> None:
         super().__init__(coordinator)
-        self._attr_name = t("region_sensor_name", hass)
         self._attr_unique_id = f"{entry.entry_id}_region"
         self._attr_device_info = device_info(hass, entry)
         self.entity_id = f"sensor.slf_avalanche_region_{_slug(entry)}_{_entry_suffix(entry)}"
@@ -231,9 +231,9 @@ class SlfRegionSensor(CoordinatorEntity[SlfAvalancheCoordinator], SensorEntity):
 class SlfProblemSensor(CoordinatorEntity[SlfAvalancheCoordinator], SensorEntity):
     """One of up to 3 currently reported avalanche problems (empty if fewer are reported that day)."""
 
-    _attr_has_entity_name = False
+    _attr_has_entity_name = True
     _attr_attribution = ATTRIBUTION
-    _attr_icon = "mdi:snowflake-alert"
+    _attr_translation_key = "problem"
     _unrecorded_attributes = frozenset({"core_zone", "comment"})
 
     def __init__(
@@ -241,7 +241,7 @@ class SlfProblemSensor(CoordinatorEntity[SlfAvalancheCoordinator], SensorEntity)
     ) -> None:
         super().__init__(coordinator)
         self._index = index
-        self._attr_name = t("problem_sensor_name", hass, n=index + 1)
+        self._attr_translation_placeholders = {"n": str(index + 1)}
         self._attr_unique_id = f"{entry.entry_id}_problem_{index + 1}"
         self._attr_device_info = device_info(hass, entry)
         self.entity_id = (
@@ -316,15 +316,15 @@ def _temperature(hass: HomeAssistant, d: dict):
     return d.get("temperature_max"), {"elevation_m": d.get("temperature_elevation_m")}
 
 
-# key, name key, unit, device class, icon, value function, enabled by default
+# key (also the translation key), unit, device class, value function, enabled by default
 BULLETIN_VALUE_SENSORS: tuple[tuple, ...] = (
-    ("danger_level_tomorrow", "tomorrow_sensor_name", None, None, "mdi:alert-octagon-outline", _tomorrow, True),
-    ("trend", "trend_sensor_name", None, None, "mdi:trending-up", _trend, True),
-    ("new_snow_forecast", "new_snow_forecast_sensor_name", UnitOfLength.CENTIMETERS, None, "mdi:weather-snowy", _snow("new_snow_forecast"), True),
-    ("new_snow_last_24h", "new_snow_last_24h_sensor_name", UnitOfLength.CENTIMETERS, None, "mdi:snowflake", _snow("new_snow_last_24h"), True),
-    ("snowfall_limit", "snowfall_limit_sensor_name", UnitOfLength.METERS, None, "mdi:image-filter-hdr", _snowfall_limit, True),
-    ("wind_forecast", "wind_forecast_sensor_name", UnitOfSpeed.KILOMETERS_PER_HOUR, SensorDeviceClass.WIND_SPEED, "mdi:weather-windy", _wind, False),
-    ("temperature_forecast", "temperature_forecast_sensor_name", UnitOfTemperature.CELSIUS, SensorDeviceClass.TEMPERATURE, None, _temperature, False),
+    ("danger_level_tomorrow", None, None, _tomorrow, True),
+    ("trend", None, None, _trend, True),
+    ("new_snow_forecast", UnitOfLength.CENTIMETERS, None, _snow("new_snow_forecast"), True),
+    ("new_snow_last_24h", UnitOfLength.CENTIMETERS, None, _snow("new_snow_last_24h"), True),
+    ("snowfall_limit", UnitOfLength.METERS, None, _snowfall_limit, True),
+    ("wind_forecast", UnitOfSpeed.KILOMETERS_PER_HOUR, SensorDeviceClass.WIND_SPEED, _wind, False),
+    ("temperature_forecast", UnitOfTemperature.CELSIUS, SensorDeviceClass.TEMPERATURE, _temperature, False),
 )
 
 
@@ -333,7 +333,7 @@ class SlfBulletinValueSensor(CoordinatorEntity[SlfAvalancheCoordinator], SensorE
     the trend, new snow, snowfall limit, wind and temperature. Like the other
     bulletin sensors they report nothing outside the season."""
 
-    _attr_has_entity_name = False
+    _attr_has_entity_name = True
     _attr_attribution = ATTRIBUTION
     _unrecorded_attributes = frozenset({"comment", "by_elevation"})
 
@@ -341,14 +341,13 @@ class SlfBulletinValueSensor(CoordinatorEntity[SlfAvalancheCoordinator], SensorE
         self, hass: HomeAssistant, coordinator: SlfAvalancheCoordinator, entry: ConfigEntry, description: tuple
     ) -> None:
         super().__init__(coordinator)
-        key, name_key, unit, device_class, icon, value, enabled = description
+        key, unit, device_class, value, enabled = description
         self._value = value
-        self._attr_name = t(name_key, hass)
+        self._attr_translation_key = key
         self._attr_unique_id = f"{entry.entry_id}_{key}"
         self._attr_device_info = device_info(hass, entry)
         self._attr_native_unit_of_measurement = unit
         self._attr_device_class = device_class
-        self._attr_icon = icon
         self._attr_entity_registry_enabled_default = enabled
         self.entity_id = f"sensor.slf_avalanche_{key}_{_slug(entry)}_{_entry_suffix(entry)}"
 
@@ -366,16 +365,15 @@ class SlfBulletinValueSensor(CoordinatorEntity[SlfAvalancheCoordinator], SensorE
 class _StationSensor(CoordinatorEntity[ImisCoordinator | StudyPlotCoordinator], SensorEntity):
     """One measured value of a station of the SLF measurement API."""
 
-    _attr_has_entity_name = False
+    _attr_has_entity_name = True
     _attr_attribution = ATTRIBUTION
 
     # Set by the subclasses. KIND goes into unique ids and device
     # identifiers (<entry_id>_<KIND>_<code>), ENTITY_PREFIX into the
-    # suggested entity id, the keys into the localized names.
+    # suggested entity id, the keys into the localized device names.
     SENSOR_TYPES: dict[str, tuple]
     KIND: str
     ENTITY_PREFIX: str
-    NAME_PREFIX: str
     DEVICE_NAME_KEY: str
     MODEL_KEY: str
 
@@ -391,13 +389,11 @@ class _StationSensor(CoordinatorEntity[ImisCoordinator | StudyPlotCoordinator], 
         self._station = station
         self._key = key
         code = station["code"]
-        unit, device_class, state_class, icon = self.SENSOR_TYPES[key]
+        unit, device_class, state_class = self.SENSOR_TYPES[key]
         self._attr_native_unit_of_measurement = unit
         self._attr_device_class = device_class
         self._attr_state_class = state_class
-        if icon:
-            self._attr_icon = icon
-        self._attr_name = t(f"{self.NAME_PREFIX}{key}", hass)
+        self._attr_translation_key = key
         self._attr_unique_id = f"{entry.entry_id}_{self.KIND}_{code}_{key}"
         # The bundled card and the dashboard strategy find a station's sensors
         # by this pattern, sensor.<prefix>_<station slug>_<key>. The station
@@ -456,7 +452,6 @@ class ImisMeasurementSensor(_StationSensor):
     SENSOR_TYPES = IMIS_SENSOR_TYPES
     KIND = "imis"
     ENTITY_PREFIX = "slf_imis"
-    NAME_PREFIX = "imis_"
     DEVICE_NAME_KEY = "imis_device_name"
     MODEL_KEY = "imis_model"
 
@@ -494,6 +489,5 @@ class StudyPlotSensor(_StationSensor):
     SENSOR_TYPES = STUDY_PLOT_SENSOR_TYPES
     KIND = "sp"
     ENTITY_PREFIX = "slf_studyplot"
-    NAME_PREFIX = "sp_"
     DEVICE_NAME_KEY = "sp_device_name"
     MODEL_KEY = "sp_model"
