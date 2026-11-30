@@ -1,9 +1,12 @@
 # Changelog
 
-## 1.8.0 — 2026-11-29
+## 1.8.0 — 2026-11-30
+
+The study plots were contributed by @cnb2412 (#3) — thank you!
 
 - **New: study plots.** Besides the automatic IMIS stations, the SLF runs about 100 manual measuring fields ("Vergleichsstationen"), where an observer reads snow depth, new snow and its water equivalent every morning. Choose **Study plots** when adding the integration to pick any of them as favourites from a list sorted by distance (with the canton). Each plot becomes a device with sensors for snow depth, new snow 24 h and, where it is measured, the water equivalent of the new snow, from the official measurement API, checked every hour. A reading counts as current for 36 hours, so the morning's value stays until the next one is entered; a day without a reading reads unknown. Reconfigure and the Configure dialog change the favourites, a plot that cannot be fetched for twelve hours raises a repair notice, and diagnostics include the plots. In all four languages.
 - **The station card and the dashboard show study plots.** The card, now called *SLF Station* (before: *SLF IMIS Station*; its type `custom:slf-imis-station-card` stays, so existing dashboards keep working), offers study plots in its station picker and shows snow depth, new snow and its water equivalent; the dashboard strategy adds a section per study plot entry. Raise the `?v=` of the card resource to `1.8.0` (see the README) so the browser loads the new file.
+- **Station card: small amounts of new snow.** New snow below 1 cm is shown with one decimal (0.3 cm instead of 0 cm), and new snow and its water equivalent are also shown for a study plot that reports no snow depth.
 - No change to the bulletin and IMIS entities: their ids, names and values stay as they were.
 
 ## 1.7.2 — 2026-11-23
