@@ -34,8 +34,6 @@ def _reading(**values) -> dict:
 
 async def _setup(hass: HomeAssistant, entry: MockConfigEntry) -> None:
     entry.add_to_hass(hass)
-    # Skips registering the card's static path.
-    hass.data["slf_avalanche_static_registered"] = True
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
 

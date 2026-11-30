@@ -1,9 +1,6 @@
 """Swiss Avalanche Bulletin (SLF) integration."""
 from __future__ import annotations
 
-from pathlib import Path
-
-from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
@@ -17,7 +14,6 @@ from .const import (
     MODE_BULLETIN,
     MODE_IMIS,
     MODE_STUDY_PLOT,
-    STATIC_URL_BASE,
     STATIONS_KEY,
 )
 from .coordinator import ImisCoordinator, SlfAvalancheCoordinator, StudyPlotCoordinator
@@ -48,17 +44,6 @@ type SlfAvalancheConfigEntry = ConfigEntry[RuntimeData]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: SlfAvalancheConfigEntry) -> bool:
-    if not hass.data.get(f"{DOMAIN}_static_registered"):
-        await hass.http.async_register_static_paths(
-            [
-                StaticPathConfig(
-                    STATIC_URL_BASE,
-                    str(Path(__file__).parent / "static"),
-                    cache_headers=True,
-                )
-            ]
-        )
-        hass.data[f"{DOMAIN}_static_registered"] = True
     async_register_view(hass)
 
     mode = entry.data.get(CONF_MODE, MODE_BULLETIN)

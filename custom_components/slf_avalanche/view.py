@@ -1,21 +1,32 @@
-"""The bulletin for the bundled cards: the danger map of all regions and the
-full report of every bulletin location, in one authenticated request.
+"""What the integration answers over HTTP inside Home Assistant.
 
 GET /api/slf_avalanche/bulletin?lang=de
+    The bulletin for the bundled cards: the danger map of all regions and
+    the full report of every bulletin location, in one authenticated
+    request. The answer is built from the shared bulletin download (see
+    bulletin.py), so a card costs no extra request to the SLF while the
+    copy is fresh.
 
-The answer is built from the shared bulletin download (see bulletin.py), so
-a card costs no extra request to the SLF while the copy is fresh.
+GET /slf_avalanche/static/slf-imis-card.js
+    The file with the bundled cards and the dashboard strategy.
 """
 from __future__ import annotations
 
+from pathlib import Path
+
+from aiohttp import web
 from homeassistant.components.http import KEY_HASS, HomeAssistantView
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 
 from .bulletin import async_get_bulletin, find_feature, region_report
-from .const import CONF_LATITUDE, CONF_LONGITUDE, CONF_MODE, CONF_NAME, DOMAIN, MODE_BULLETIN
+from .const import CONF_LATITUDE, CONF_LONGITUDE, CONF_MODE, CONF_NAME, DOMAIN, MODE_BULLETIN, STATIC_URL_BASE
 from .coordinator import API_ERRORS
 from .localization import DANGER_LEVEL_TEXT, PROBLEM_TYPE_TEXT, SUPPORTED_LANGUAGES, get_language
+
+STATIC_DIR = Path(__file__).parent / "static"
+# The files served from STATIC_DIR; anything else is not found.
+STATIC_FILES = frozenset({"slf-imis-card.js"})
 
 # Outline precision of the map: 4 decimals are about 10 m, plenty for a card.
 DECIMALS = 4
@@ -121,9 +132,32 @@ class SlfBulletinView(HomeAssistantView):
         })
 
 
+class CardFileView(HomeAssistantView):
+    """Serves the card file so that an update of the integration reaches the
+    browser on its own.
+
+    "no-cache" lets the browser keep its copy but ask on every page load
+    whether it is still current; the answer is a short "not modified" until
+    the file changes with an update. Until 1.9.0 the file was cached for 31
+    days and the resource URL needed a new ?v= after every update. Like the
+    rest of Home Assistant's frontend files it is served without a login:
+    the browser loads resources before the user is known.
+    """
+
+    url = STATIC_URL_BASE + "/{filename}"
+    name = "slf_avalanche:static"
+    requires_auth = False
+
+    async def get(self, request: web.Request, filename: str) -> web.StreamResponse:
+        if filename not in STATIC_FILES:
+            raise web.HTTPNotFound
+        return web.FileResponse(STATIC_DIR / filename, headers={"Cache-Control": "no-cache"})
+
+
 def async_register_view(hass: HomeAssistant) -> None:
-    """Register the view once per Home Assistant run."""
+    """Register the views once per Home Assistant run."""
     key = f"{DOMAIN}_view_registered"
     if not hass.data.get(key):
         hass.http.register_view(SlfBulletinView())
+        hass.http.register_view(CardFileView())
         hass.data[key] = True

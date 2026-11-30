@@ -116,12 +116,12 @@ The card file is served by the integration, but you register it as a Lovelace re
 
 | Field | Value |
 |---|---|
-| URL | `/slf_avalanche/static/slf-imis-card.js?v=1.9.0` |
+| URL | `/slf_avalanche/static/slf-imis-card.js` |
 | Resource type | JavaScript module |
 
 Then reload the page (Ctrl/Cmd+Shift+R). The card appears as **SLF Station** in the normal card picker, with its visual editor — its station picker lists your IMIS stations and study plots alike; the same file also contains the [dashboard strategy](#dashboard), so this one resource covers both.
 
-> **After updating the integration:** the card file is served with long-lived cache headers, so your browser may keep the old copy. The `?v=` part of the URL is only there to defeat that cache — if a new feature does not show up after an update, raise it to the new version (or do a hard reload, Ctrl+F5 / Cmd+Shift+R).
+> **After updating the integration:** nothing to do. Since 1.10.0 the browser asks Home Assistant on every page load whether the card file has changed, so a new version arrives on its own. A resource entry with `?v=…` at the end, as earlier versions asked for, keeps working; if your browser still shows the old card right after the update to 1.10.0, reload once with Ctrl+F5 / Cmd+Shift+R (in the Companion app: Settings → Companion app → Debugging → Reset frontend cache).
 
 ### Dashboard
 

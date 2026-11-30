@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **The cards update themselves.** The card file is no longer cached by the browser for 31 days: the browser now asks Home Assistant on every page load whether the file has changed and gets a short "not modified" until an update of the integration brings a new one. The `?v=…` at the end of the resource URL no longer has to be raised after an update; existing resource entries keep working as they are. Right after this update a browser can still hold the old copy for the URL it knows; one hard reload (Ctrl+F5, or "Reset frontend cache" in the Companion app) settles that for good.
+
 ## 1.9.0 — 2026-11-30
 
 - **Quality scale: Gold.** The integration now meets the Silver and Gold rules of the Home Assistant integration quality scale (before: Bronze).
