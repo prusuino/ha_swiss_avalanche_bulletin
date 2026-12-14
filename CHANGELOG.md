@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased
+## 1.10.1 — 2026-12-14
 
-- **Fixed: repeated repair notices when the internet is down.** Each entry raised its own "SLF service unreachable" notice, and a longer outage added a "not reachable" notice for every IMIS station and study plot, so the number of notices grew with the number of entries and stations. Now there is one notice per SLF host (`aws.slf.ch`, `measurement-api.slf.ch`), shared by all entries, and it goes away once every entry reaches the host again. A station gets its own notice only when the service answers but that station fails, not when the service cannot be reached at all.
+This fix was contributed by @janvt (#4) — thank you!
+
+- **Fixed: repeated repair notices when the internet is down.** Each entry raised its own "SLF service unreachable" notice, and a longer outage added a "not reachable" notice for every IMIS station and study plot, so the number of notices grew with the number of entries and stations. Now there is one notice per SLF host (`aws.slf.ch`, `measurement-api.slf.ch`), shared by all entries, and it goes away once every entry reaches the host again. A station gets its own notice only when the service answers but that station fails, not when the service cannot be reached at all or answers with a server error.
 
 ## 1.10.0 — 2026-11-30
 
