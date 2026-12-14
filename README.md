@@ -303,7 +303,7 @@ The integration declares **Gold** on the [Home Assistant integration quality sca
 
 ## Notes
 
-- **Repairs.** When the SLF service has not answered for several refreshes in a row, when the SLF knows no warning region for a location, when an IMIS station could not be fetched for six hours, or a study plot for twelve hours, a notice appears under **Settings → Repairs** that says what happened and what to do; it disappears on its own once the data is back.
+- **Repairs.** When the SLF service has not answered for several refreshes in a row, when the SLF knows no warning region for a location, when an IMIS station could not be fetched for six hours, or a study plot for twelve hours, a notice appears under **Settings → Repairs** that says what happened and what to do; it disappears on its own once the data is back. A service that cannot be reached gets one notice per SLF host, however many entries use it, and stations then raise no notices of their own.
 - Only relevant for locations in or near Switzerland — the SLF's ~150 warning regions cover the country and adjacent border areas.
 - This integration is unofficial and not affiliated with, endorsed by, or supported by the SLF. It only reads their published open data.
 - If the SLF API is unreachable or its format changes, entities become `unavailable` rather than reporting a stale or incorrect value. The sensors of a single IMIS station or study plot that cannot be fetched become `unavailable` on their own while the other stations keep updating.

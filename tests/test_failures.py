@@ -7,7 +7,10 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
+import aiohttp
 import pytest
+from multidict import CIMultiDict, CIMultiDictProxy
+from yarl import URL
 from homeassistant import config_entries
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
@@ -132,10 +135,10 @@ async def test_unreachable_service_is_reported_with_a_translated_error(hass: Hom
     assert coordinator.last_exception.translation_key == "bulletin_unreachable"
     assert coordinator.last_exception.translation_placeholders == {"error": "slow"}
     # three failures in a row: worth a notice, which the next good answer withdraws
-    assert f"unreachable_{other.entry_id}" in _issues(hass)
+    assert "unreachable_aws.slf.ch" in _issues(hass)
     with patch(COORD + "async_get_bulletin", return_value={"features": [RATED]}):
         await coordinator.async_refresh()
-    assert f"unreachable_{other.entry_id}" not in _issues(hass)
+    assert "unreachable_aws.slf.ch" not in _issues(hass)
 
 
 async def test_bulletin_entities_are_named_by_the_translations(hass: HomeAssistant, enable_custom_integrations) -> None:
@@ -213,10 +216,97 @@ async def test_station_that_stops_answering(hass: HomeAssistant, enable_custom_i
         for _ in range(3):
             await coordinator.async_refresh()
         assert coordinator.last_exception.translation_key == "no_station_reachable"
-        assert f"unreachable_{entry.entry_id}" in _issues(hass)
+        assert "unreachable_measurement-api.slf.ch" in _issues(hass)
 
     assert await hass.config_entries.async_unload(entry.entry_id)
     assert _issues(hass) == set()  # unloading withdraws the entry's notices
+
+
+async def test_an_outage_raises_one_notice_per_host(hass: HomeAssistant, enable_custom_integrations) -> None:
+    """No internet for a night: every entry fails, one notice per SLF host,
+    none per station or per entry."""
+    sector = {"sector_id": "5123", "sector_name": "Davos"}
+    bulletins = [
+        _bulletin_entry(),
+        MockConfigEntry(domain=DOMAIN, data={**BULLETIN_DATA, CONF_NAME: "Other"}, title="Other", unique_id="46.9_9.9"),
+    ]
+    imis = [
+        MockConfigEntry(domain=DOMAIN, title="IMIS", data={CONF_MODE: MODE_IMIS, CONF_IMIS_STATIONS: [WFJ, KLO]}),
+        MockConfigEntry(domain=DOMAIN, title="IMIS 2", data={CONF_MODE: MODE_IMIS, CONF_IMIS_STATIONS: [KLO]}),
+    ]
+    with (
+        patch(COORD + "async_resolve_sector", return_value=sector),
+        patch(COORD + "async_get_bulletin", return_value={"features": [RATED]}),
+        patch(COORD + "async_fetch_station_measurements", return_value=_reading(snow_height=80.0)),
+        patch(COORD + "async_fetch_daily_snow", return_value={}),
+    ):
+        for entry in bulletins + imis:
+            assert await _setup(hass, entry)
+    coordinators = [e.runtime_data.bulletin for e in bulletins] + [e.runtime_data.imis for e in imis]
+
+    offline = aiohttp.ClientConnectorError(None, OSError("no route to host"))
+    with (
+        patch(COORD + "async_get_bulletin", side_effect=offline),
+        patch(COORD + "async_fetch_station_measurements", side_effect=TimeoutError),
+        patch(COORD + "async_fetch_daily_snow", side_effect=TimeoutError),
+    ):
+        for _ in range(24):  # longer than a station takes to raise its own notice
+            for coordinator in coordinators:
+                await coordinator.async_refresh()
+    assert _issues(hass) == {"unreachable_aws.slf.ch", "unreachable_measurement-api.slf.ch"}
+
+    # back online: the notice stays until every entry that held it is through
+    with patch(COORD + "async_get_bulletin", return_value={"features": [RATED]}):
+        await coordinators[0].async_refresh()
+        assert "unreachable_aws.slf.ch" in _issues(hass)
+        await coordinators[1].async_refresh()
+    assert _issues(hass) == {"unreachable_measurement-api.slf.ch"}
+    # and unloading the entries that still hold one withdraws it
+    for entry in imis:
+        assert await hass.config_entries.async_unload(entry.entry_id)
+    assert _issues(hass) == set()
+
+
+async def test_stations_the_service_refuses_are_named(hass: HomeAssistant, enable_custom_integrations) -> None:
+    """The service answers, but not for these stations: a notice per station."""
+    entry = MockConfigEntry(domain=DOMAIN, title="IMIS", data={CONF_MODE: MODE_IMIS, CONF_IMIS_STATIONS: [WFJ, KLO]})
+    with (
+        patch(COORD + "async_fetch_station_measurements", return_value=_reading(snow_height=80.0)),
+        patch(COORD + "async_fetch_daily_snow", return_value={}),
+    ):
+        assert await _setup(hass, entry)
+    request = aiohttp.RequestInfo(URL("https://measurement-api.slf.ch/x"), "GET", CIMultiDictProxy(CIMultiDict()))
+    gone = aiohttp.ClientResponseError(request, (), status=404)
+    with (
+        patch(COORD + "async_fetch_station_measurements", side_effect=gone),
+        patch(COORD + "async_fetch_daily_snow", return_value={}),
+    ):
+        for _ in range(12):
+            await entry.runtime_data.imis.async_refresh()
+    assert _issues(hass) == {
+        f"imis_station_unavailable_WFJ2_{entry.entry_id}",
+        f"imis_station_unavailable_KLO2_{entry.entry_id}",
+    }
+
+
+async def test_a_service_that_is_down_raises_the_host_notice(hass: HomeAssistant, enable_custom_integrations) -> None:
+    """A server error for every station is the service being down: the host
+    notice, no notice per station."""
+    entry = MockConfigEntry(domain=DOMAIN, title="IMIS", data={CONF_MODE: MODE_IMIS, CONF_IMIS_STATIONS: [WFJ, KLO]})
+    with (
+        patch(COORD + "async_fetch_station_measurements", return_value=_reading(snow_height=80.0)),
+        patch(COORD + "async_fetch_daily_snow", return_value={}),
+    ):
+        assert await _setup(hass, entry)
+    request = aiohttp.RequestInfo(URL("https://measurement-api.slf.ch/x"), "GET", CIMultiDictProxy(CIMultiDict()))
+    down = aiohttp.ClientResponseError(request, (), status=503)
+    with (
+        patch(COORD + "async_fetch_station_measurements", side_effect=down),
+        patch(COORD + "async_fetch_daily_snow", return_value={}),
+    ):
+        for _ in range(12):
+            await entry.runtime_data.imis.async_refresh()
+    assert _issues(hass) == {"unreachable_measurement-api.slf.ch"}
 
 
 async def test_removed_favourite_loses_its_device(hass: HomeAssistant, enable_custom_integrations) -> None:
@@ -322,6 +412,21 @@ async def test_issue_reporter(hass: HomeAssistant) -> None:
     assert _issues(hass) == {"unreachable_entry1"}
     reporter.clear("unreachable")
     reporter.clear("unreachable")  # nothing open: nothing to do
+    assert _issues(hass) == set()
+
+    # one notice per host, however many entries cannot reach it
+    other = IssueReporter(hass, "entry2", after=1)
+    for _ in range(3):
+        reporter.unreachable("aws.slf.ch")
+    other.unreachable("aws.slf.ch")
+    assert _issues(hass) == {"unreachable_aws.slf.ch"}
+    reporter.reachable("aws.slf.ch")
+    assert _issues(hass) == {"unreachable_aws.slf.ch"}  # entry2 still fails
+    other.reachable("aws.slf.ch")
+    other.reachable("aws.slf.ch")  # nothing held: nothing to do
+    assert _issues(hass) == set()
+    other.unreachable("aws.slf.ch")
+    async_clear_entry_issues(hass, "entry2")
     assert _issues(hass) == set()
 
     reporter.raise_now("imis_station_unavailable", {"station": "Klosters", "code": "KLO2"}, suffix="KLO2")

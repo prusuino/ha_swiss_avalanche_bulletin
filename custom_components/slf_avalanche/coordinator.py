@@ -13,8 +13,10 @@ from homeassistant.util import dt as dt_util
 
 from .bulletin import async_get_bulletin, find_feature, region_report
 from .const import (
+    BULLETIN_HOST,
     DOMAIN,
     IMIS_UPDATE_INTERVAL_MINUTES,
+    MEASUREMENT_HOST,
     SECTOR_URL,
     STUDY_PLOT_UPDATE_INTERVAL_MINUTES,
     UPDATE_INTERVAL_MINUTES,
@@ -30,6 +32,15 @@ _LOGGER = logging.getLogger(__name__)
 # an error status or with something that is not JSON. Anything else is a bug
 # in this integration and is left to surface as such.
 API_ERRORS = (aiohttp.ClientError, TimeoutError, ValueError)
+
+
+def _answered(err: BaseException) -> bool:
+    """Whether the service answered for this station: with a client error
+    status or with something that is not JSON. Not reaching it in time, and a
+    server error (5xx: the service itself is down), count as no answer."""
+    if isinstance(err, aiohttp.ClientResponseError):
+        return err.status < 500
+    return isinstance(err, ValueError)
 
 
 async def async_resolve_sector(hass: HomeAssistant, lat: float, lon: float) -> dict:
@@ -88,7 +99,7 @@ class SlfAvalancheCoordinator(DataUpdateCoordinator[dict]):
                 raise
             except API_ERRORS as err:
                 if self.issues:
-                    self.issues.failure("unreachable", {"host": "aws.slf.ch"})
+                    self.issues.unreachable(BULLETIN_HOST)
                 raise UpdateFailed(
                     f"Could not determine the SLF warning region: {err}",
                     translation_domain=DOMAIN,
@@ -102,7 +113,7 @@ class SlfAvalancheCoordinator(DataUpdateCoordinator[dict]):
             bulletin = await async_get_bulletin(self.hass, get_language(self.hass))
         except API_ERRORS as err:
             if self.issues:
-                self.issues.failure("unreachable", {"host": "aws.slf.ch"})
+                self.issues.unreachable(BULLETIN_HOST)
             raise UpdateFailed(
                 f"SLF bulletin unreachable: {err}",
                 translation_domain=DOMAIN,
@@ -110,7 +121,7 @@ class SlfAvalancheCoordinator(DataUpdateCoordinator[dict]):
                 translation_placeholders={"error": str(err)},
             ) from err
         if self.issues:
-            self.issues.clear("unreachable")
+            self.issues.reachable(BULLETIN_HOST)
 
         region_id = f"CH-{self._sector['sector_id']}"
         return {
@@ -155,8 +166,8 @@ class _StationCoordinator(DataUpdateCoordinator[dict]):
     async def _async_fetch_measurements(self, code: str) -> dict:
         raise NotImplementedError
 
-    async def _fetch_station(self, code: str) -> dict | None:
-        """Measurements of one station, or None when it cannot be fetched."""
+    async def _fetch_station(self, code: str) -> dict | Exception:
+        """Measurements of one station, or the error when it cannot be fetched."""
         try:
             data = await self._async_fetch_measurements(code)
         except API_ERRORS as err:
@@ -165,21 +176,21 @@ class _StationCoordinator(DataUpdateCoordinator[dict]):
             else:
                 _LOGGER.warning("%s %s unreachable: %s", self._kind, code, err)
                 self._failed.add(code)
-            if self.issues:
-                label = next((s.get("label") for s in self.stations if s["code"] == code), None) or code
-                self.issues.failure(
-                    self._station_issue,
-                    {"station": label, "code": code},
-                    after=self._station_issue_after,
-                    suffix=code,
-                )
-            return None
+            return err
         if code in self._failed:
             self._failed.discard(code)
             _LOGGER.info("%s %s reachable again", self._kind, code)
-        if self.issues:
-            self.issues.clear(self._station_issue, suffix=code)
         return data
+
+    def _station_failed(self, station: dict) -> None:
+        if self.issues:
+            code = station["code"]
+            self.issues.failure(
+                self._station_issue,
+                {"station": station.get("label") or code, "code": code},
+                after=self._station_issue_after,
+                suffix=code,
+            )
 
     async def _async_fetch_all(self) -> dict[str, dict]:
         """Every selected station that answered, by code."""
@@ -188,21 +199,35 @@ class _StationCoordinator(DataUpdateCoordinator[dict]):
         fetched = await asyncio.gather(
             *(self._fetch_station(station["code"]) for station in self.stations)
         )
-        result = {
-            station["code"]: data
-            for station, data in zip(self.stations, fetched)
-            if data is not None
-        }
+        result: dict[str, dict] = {}
+        errors: list[tuple[dict, Exception]] = []
+        for station, data in zip(self.stations, fetched):
+            if isinstance(data, Exception):
+                errors.append((station, data))
+            else:
+                result[station["code"]] = data
+                if self.issues:
+                    self.issues.clear(self._station_issue, suffix=station["code"])
+        # When no station answered and the service itself could not be
+        # reached (no internet, SLF down), that is one problem of the host,
+        # not one of every station: the shared "unreachable" issue says it,
+        # and the stations' own counts stay where they were. A station that
+        # fails while the service answers is a problem of that station.
+        offline = not result and any(not _answered(err) for _, err in errors)
+        for station, err in errors:
+            if not offline or _answered(err):
+                self._station_failed(station)
+        if self.issues:
+            if offline:
+                self.issues.unreachable(MEASUREMENT_HOST)
+            elif self.stations:
+                self.issues.reachable(MEASUREMENT_HOST)
         if self.stations and not result:
-            if self.issues:
-                self.issues.failure("unreachable", {"host": "measurement-api.slf.ch"})
             raise UpdateFailed(
                 f"No {self._kind} reachable",
                 translation_domain=DOMAIN,
                 translation_key="no_station_reachable",
             )
-        if self.issues:
-            self.issues.clear("unreachable")
         return result
 
     async def _async_update_data(self) -> dict:

@@ -6,6 +6,10 @@ DOMAIN = "slf_avalanche"
 BULLETIN_URL = "https://aws.slf.ch/api/bulletin/caaml/{lang}/geojson"
 SECTOR_URL = "https://aws.slf.ch/api/warningregion/sector/findByLocWGS84"
 
+# Hosts named in the "unreachable" repair notice, one notice per host.
+BULLETIN_HOST = "aws.slf.ch"
+MEASUREMENT_HOST = "measurement-api.slf.ch"
+
 # Official SLF measurement API (https://measurement-api.slf.ch/, CC BY 4.0).
 IMIS_STATIONS_URL = "https://measurement-api.slf.ch/public/api/imis/stations"
 IMIS_MEASUREMENTS_URL = "https://measurement-api.slf.ch/public/api/imis/station/{code}/measurements"
