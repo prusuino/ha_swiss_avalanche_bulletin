@@ -16,19 +16,20 @@ A Home Assistant custom integration for the official Swiss **avalanche bulletin*
 
 ## Highlights
 
-- **The danger level for your spot**: your coordinates are resolved to one of about 150 SLF warning regions; the sensors give the danger level 1–5 with the Swiss subdivision (3−, 3=, 3+), the core zone in the SLF's words ("considerable (3−) above 2200 m"), the region and up to three avalanche problems, refreshed every hour.
-- **Tomorrow and the weather, as values**: the level the SLF expects for the next day and the trend (increasing, steady, decreasing — subdivision included), new snow of the last and the next 24 hours, the snowfall limit, wind and temperature — sensors you can automate on.
-- **The whole bulletin in your language**: the SLF's texts — avalanche problems, tendency, snowpack, weather review and forecast — come in German, French, Italian or English, whichever Home Assistant uses.
-- **Several locations**: home, a cabin, the area of the next tour — each is its own entry.
-- **IMIS measuring stations**: about 200 stations in the Alps and the Jura with snow depth, new snow in 24 hours, air and snow-surface temperature, humidity and wind, every 30 minutes from the official measurement API.
-- **A danger map of Switzerland**: the bundled map card colours all warning regions in the European danger scale, marks your locations and names any region you tap.
-- **The bulletin on one card**: level with subdivision, core zone, tomorrow's level and trend, every avalanche problem with its icon, an aspect rose and the elevation band, new snow and snowfall limit, and the SLF's texts to unfold.
-- **Study plots**: about 100 manual measuring fields, many of them in valleys and villages, with the observer's daily snow depth, new snow and its water equivalent.
-- **A station card and a dashboard**: the bundled "SLF Station" card with a visual editor, and a dashboard strategy that lays out the map, your locations and stations by itself.
-- **Built for the automation editor**: triggers (danger level reached, danger level changed), conditions (danger level at least / below) and a notification blueprint — no templates needed.
-- **No value rather than a stale one**: outside the season, and in regions the bulletin lists without a rating (the lowlands in winter), the bulletin sensors report nothing; an IMIS value counts as current only within 3 hours, a study plot reading within 36 hours.
-- **Light on the network**: all locations share one bulletin download, and an unchanged bulletin is not downloaded again.
-- **Set up in a minute**: starts from your Home Assistant location, stations are picked from a list sorted by distance; German, English, French and Italian; diagnostics download with your coordinates redacted.
+- **The danger level for your spot**: level 1–5 with the Swiss subdivision (3−, 3=, 3+) for your SLF warning region
+- **Tomorrow and the trend**: the level the SLF expects for the next day, and whether the danger is increasing or decreasing
+- **The whole bulletin in your language**: up to three avalanche problems, core zone, snowpack and weather texts
+- **Snow and weather as values**: new snow of the last and the next 24 hours, snowfall limit, wind and temperature
+- **A danger map and a bulletin card**: all warning regions in the colours of the European danger scale, your locations marked
+- **IMIS stations and study plots**: snow depth, new snow, temperatures and wind from about 300 measuring sites of the SLF
+- **Made for the automation editor**: triggers, conditions and a notification blueprint, no templates needed
+- **No value rather than a stale one**: outside the season and in regions without a rating the sensors report nothing
+
+![The danger map of Switzerland coloured by danger level with three locations outlined, next to the bulletin card for Zermatt showing level 3=, the core zone, tomorrow's level, two avalanche problems with aspect roses, new snow and the snowfall limit](docs/bulletin.png)
+
+[![Open in Marketplace](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=prusuino&repository=ha_swiss_avalanche_bulletin&category=integration)
+
+Home, a cabin, the area of the next tour: each location is an entry of its own, and all of them share one download of the bulletin. A station card with a visual editor and a dashboard strategy are bundled; setup starts from your Home Assistant location, and stations are picked from a list sorted by distance.
 
 ## Background
 
@@ -92,6 +93,65 @@ Their entity ids follow the IMIS scheme, `sensor.slf_studyplot_<code>_<xxxx>_<me
 
 The reading is taken once a day (06:00 UTC) and checked for every hour. It counts as current for 36 hours, so the morning's value stays until the observer has entered the next one; after a day without a reading the sensors read unknown, and `measure_date` tells when the shown value was read. A study plot that cannot be fetched at all is `unavailable`, and after twelve hours a repair notice says so.
 
+## Automations
+
+### Blueprint: notify on danger level
+
+The repository ships a blueprint that sends a notification to your phone when the avalanche danger level of one of your bulletin locations rises to a level you choose or above: region, level, the level's meaning and how long the bulletin is valid, once when the level is reached. Import it once, then create an automation from it:
+
+[![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fprusuino%2Fha_swiss_avalanche_bulletin%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Favalanche_danger_notification.yaml)
+
+An action field takes your own steps; the text is available there as `{{ message }}`.
+
+### Triggers and conditions in the automation editor
+
+On Home Assistant 2026.10 or newer the integration adds its own entries to the automation editor's trigger list, on 2026.11 or newer also to the condition list. They target the danger-level sensors of your bulletin locations (pick an entity, the location's device or an area); the usual *for* duration and behaviour options apply.
+
+| Trigger | Fires when |
+|---|---|
+| **Avalanche danger level reached** | the danger level of a location rises to the **minimum level** (1–5, default 3) or above — once, not on every change above it. The first bulletin of the season counts (from no level to the level), and so does a level that rose while the SLF could not be reached; a level that simply returns after such a gap does not fire again |
+| **Avalanche danger level changed** | the danger level of a location changes to another level, up or down — also the first level after a time without one; a level that returns unchanged after a gap does not fire |
+
+| Condition | Passes while |
+|---|---|
+| **Avalanche danger level is at least** | the danger level of a location is at the **level** or above |
+| **Avalanche danger level is below** | the danger level of a location is below the **level** |
+
+```yaml
+triggers:
+  - trigger: slf_avalanche.danger_level_reached
+    target:
+      entity_id: sensor.slf_avalanche_danger_level_home_ab12
+    options:
+      minimum_level: 3
+conditions:
+  - condition: slf_avalanche.is_danger_level_below
+    target:
+      entity_id: sensor.slf_avalanche_danger_level_home_ab12
+    options:
+      level: 4
+```
+### More examples
+
+**Only while the danger is rising** (condition on the `trend` attribute of the trend sensor):
+
+```yaml
+conditions:
+  - condition: state
+    entity_id: sensor.slf_avalanche_trend_home_ab12
+    attribute: trend
+    state: increasing
+```
+
+**A lot of new snow expected** (numeric state trigger on the forecast for the next 24 hours, in cm):
+
+```yaml
+triggers:
+  - trigger: numeric_state
+    entity_id: sensor.slf_avalanche_new_snow_forecast_home_ab12
+    above: 30
+```
+
 ## Bundled cards & dashboard
 
 The integration ships three Lovelace cards in one file, and in the same file a **dashboard strategy** that assembles a complete avalanche dashboard from your config entries at display time:
@@ -104,7 +164,7 @@ The integration ships three Lovelace cards in one file, and in the same file a *
 
 The two bulletin cards follow the Home Assistant language and read the bulletin from the integration (`/api/slf_avalanche/bulletin`, for logged-in users only), which answers from its shared download — a card adds no request to the SLF. The problem icons are Material Design Icons chosen for this integration, not the official EAWS pictograms. Every card carries the required SLF attribution.
 
-![The danger map of Switzerland coloured by danger level with three locations outlined, next to the bulletin card for Zermatt showing level 3=, the core zone, tomorrow's level, two avalanche problems with aspect roses, new snow and the snowfall limit](docs/bulletin.png)
+The danger map and the bulletin card are in the screenshot at the top of this page; the station cards look like this:
 
 ![IMIS station cards for four stations around Zermatt with snow depth, new snow, temperatures, humidity and wind, next to a graph of the snow height over the last seven days](docs/dashboard.png)
 
@@ -217,45 +277,6 @@ entity: sensor.slf_avalanche_region_home_ab12
 
 Replace `home_ab12` with your location label and entry part, and check the exact entity IDs under **Settings → Devices & Services → Entities**.
 
-## Automations
-
-### Blueprint: notify on danger level
-
-The repository ships a blueprint that sends a notification to your phone when the avalanche danger level of one of your bulletin locations rises to a level you choose or above: region, level, the level's meaning and how long the bulletin is valid, once when the level is reached. Import it once, then create an automation from it:
-
-[![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fprusuino%2Fha_swiss_avalanche_bulletin%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Favalanche_danger_notification.yaml)
-
-An action field takes your own steps; the text is available there as `{{ message }}`.
-
-### Triggers and conditions in the automation editor
-
-On Home Assistant 2026.10 or newer the integration adds its own entries to the automation editor's trigger list, on 2026.11 or newer also to the condition list. They target the danger-level sensors of your bulletin locations (pick an entity, the location's device or an area); the usual *for* duration and behaviour options apply.
-
-| Trigger | Fires when |
-|---|---|
-| **Avalanche danger level reached** | the danger level of a location rises to the **minimum level** (1–5, default 3) or above — once, not on every change above it. The first bulletin of the season counts (from no level to the level), and so does a level that rose while the SLF could not be reached; a level that simply returns after such a gap does not fire again |
-| **Avalanche danger level changed** | the danger level of a location changes to another level, up or down — also the first level after a time without one; a level that returns unchanged after a gap does not fire |
-
-| Condition | Passes while |
-|---|---|
-| **Avalanche danger level is at least** | the danger level of a location is at the **level** or above |
-| **Avalanche danger level is below** | the danger level of a location is below the **level** |
-
-```yaml
-triggers:
-  - trigger: slf_avalanche.danger_level_reached
-    target:
-      entity_id: sensor.slf_avalanche_danger_level_home_ab12
-    options:
-      minimum_level: 3
-conditions:
-  - condition: slf_avalanche.is_danger_level_below
-    target:
-      entity_id: sensor.slf_avalanche_danger_level_home_ab12
-    options:
-      level: 4
-```
-
 ## Language
 
 Entity names, device info, and the danger-level/avalanche-problem text all follow the official multilingual EAWS (European Avalanche Warning Services) terminology and adapt automatically to your Home Assistant language setting — German, English, French, and Italian are supported, with English as the fallback for any other language. The bulletin itself (the SLF's comments, core zones, tendency, snowpack and weather texts) is fetched in the same language; the SLF writes it in all four. The bundled card and the dashboard strategy follow the language of the Home Assistant frontend the same way.
@@ -287,15 +308,24 @@ The integration is listed in the Marketplace default catalog (formerly the HACS 
 
 **Changing an entry later.** Open the entry's menu (⋮) under **Settings → Devices & Services → Swiss Avalanche Bulletin (SLF)** and choose **Reconfigure**: a bulletin entry takes a new location or label, an IMIS or study plot entry another set of stations (its **Configure** dialog does the same). Entities keep their ids and history; devices of removed stations are deleted.
 
-## Data source & license
-
-This integration reads live data from the SLF's public bulletin API (`aws.slf.ch`) and the official SLF measurement API (`measurement-api.slf.ch`). That data is licensed under **[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)**, separate from this repository's MIT license — see [NOTICE.md](https://github.com/prusuino/ha_swiss_avalanche_bulletin/blob/main/NOTICE.md) for the required attribution. Every sensor and the bundled card set the SLF attribution accordingly.
-
 ## Removal
 
 1. **Settings → Devices & services → Swiss Avalanche Bulletin (SLF)**, open the entry's menu (⋮) and choose **Delete**; repeat for every location and station set. The entities, their history and the devices go with the entry.
 2. If you registered the bundled card as a dashboard resource, remove it under **Settings → Dashboards → Resources** and delete the dashboard built with it.
 3. Remove the integration itself in the **Marketplace** (or HACS), then restart Home Assistant. With a manual installation, delete `custom_components/slf_avalanche` instead.
+
+## Troubleshooting
+
+- **The bulletin sensors show no value.** It is outside the winter season, or the bulletin lists your region without a danger rating; the attribute `active` is then `false` (see [Background](https://github.com/prusuino/ha_swiss_avalanche_bulletin#background)).
+- **The region is not the one I expected.** The region sensor shows the warning region the SLF resolved for your coordinates. Give the entry another location with **Reconfigure** (see [Setup](https://github.com/prusuino/ha_swiss_avalanche_bulletin#setup)).
+- **A repair notice says the SLF knows no warning region for the location.** The warning regions cover Switzerland and adjacent border areas only (see [Notes](https://github.com/prusuino/ha_swiss_avalanche_bulletin#notes)).
+- **The wind and temperature forecast sensors are missing.** They are disabled by default; enable them in their entity settings (see [What it provides](https://github.com/prusuino/ha_swiss_avalanche_bulletin#what-it-provides)).
+- **The snowfall limit is unknown.** The snow line stays below the region all day; the attribute `below_region` is then `true` (see [What it provides](https://github.com/prusuino/ha_swiss_avalanche_bulletin#what-it-provides)).
+- **A station sensor reads unknown.** An IMIS value counts as current for 3 hours, a study plot reading for 36 hours; an older one is not shown (see [IMIS measuring stations](https://github.com/prusuino/ha_swiss_avalanche_bulletin#imis-measuring-stations) and [Study plots](https://github.com/prusuino/ha_swiss_avalanche_bulletin#study-plots)).
+- **The sensors of one station are unavailable.** That station cannot be fetched, while the others keep updating. A repair notice follows after six hours for an IMIS station and twelve for a study plot (see [Notes](https://github.com/prusuino/ha_swiss_avalanche_bulletin#notes)).
+- **The cards are not in the card picker, or the old card still shows after an update.** Register the card file as a resource and reload the page; after an update reload once with Ctrl+F5 / Cmd+Shift+R (see [Adding the card as a resource](https://github.com/prusuino/ha_swiss_avalanche_bulletin#adding-the-card-as-a-resource-once)).
+- **The triggers or conditions are not in the automation editor.** The triggers need Home Assistant 2026.10 or newer, the conditions 2026.11 or newer (see [Triggers and conditions](https://github.com/prusuino/ha_swiss_avalanche_bulletin#triggers-and-conditions-in-the-automation-editor)).
+- **Something else.** Switch on debug logging on the integration's page (**Enable debug logging**), reproduce the problem, switch it off again and attach the log and the entry's **Download diagnostics** file to an [issue](https://github.com/prusuino/ha_swiss_avalanche_bulletin/issues). Look through the file first: entity ids and names stay readable.
 
 ## Quality scale
 
@@ -309,6 +339,10 @@ The integration declares **Gold** on the [Home Assistant integration quality sca
 - If the SLF API is unreachable or its format changes, entities become `unavailable` rather than reporting a stale or incorrect value. The sensors of a single IMIS station or study plot that cannot be fetched become `unavailable` on their own while the other stations keep updating.
 - **This is informational only.** Avalanche danger assessment requires proper training and terrain judgment. Never use this integration as your sole basis for backcountry travel decisions — always consult the official bulletin at [slf.ch](https://www.slf.ch/en/avalanche-bulletin-and-snow-situation/) directly.
 - **Download diagnostics** (entry menu under **Settings → Devices & services**) gives the entry's configuration, what the integration last fetched and the current state of its entities, with coordinates, credentials and the entry's title and unique id redacted. Entity ids and names stay readable and can contain a place or stop name, so look through the file before attaching it to a public issue.
+
+## Data source & license
+
+This integration reads live data from the SLF's public bulletin API (`aws.slf.ch`) and the official SLF measurement API (`measurement-api.slf.ch`). That data is licensed under **[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)**, separate from this repository's MIT license — see [NOTICE.md](https://github.com/prusuino/ha_swiss_avalanche_bulletin/blob/main/NOTICE.md) for the required attribution. Every sensor and the bundled card set the SLF attribution accordingly.
 
 ## Disclaimer
 
