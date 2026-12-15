@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.10.2 — 2026-12-15
+
+- **README rewritten.** Short highlights at the top, the features as chapters of their own before the installation, then automations and troubleshooting. All links are full links, so they also work where the README is shown outside GitHub.
+- Nothing changes in how the integration works.
+
 ## 1.10.1 — 2026-12-14
 
 This fix was contributed by @janvt (#4) — thank you!
