@@ -190,7 +190,7 @@
         "name": "Problème d'avalanche {n}"
       },
       "danger_level_tomorrow": {
-        "name": "Degré de danger demain"
+        "name": "Degré de danger jour suivant"
       },
       "trend": {
         "name": "Tendance du danger"

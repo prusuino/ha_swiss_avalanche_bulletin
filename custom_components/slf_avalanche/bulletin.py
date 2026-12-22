@@ -16,6 +16,7 @@ import time
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 
+import aiohttp
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
@@ -23,6 +24,9 @@ from .const import BULLETIN_URL, DANGER_LEVEL_NUMBERS, DOMAIN
 
 # Several entries refreshing within this many seconds share one request.
 SHARE_SECONDS = 300
+# After a failed request the service is left alone this long: the entries and
+# every open dashboard ask here, and would otherwise do so all the time.
+RETRY_SECONDS = 60
 
 # The Swiss bulletin refines the level by a subdivision of the level itself.
 SUBDIVISION_SIGN = {"minus": "-", "neutral": "=", "plus": "+"}
@@ -36,6 +40,8 @@ class _Copy:
     data: dict | None = None
     etag: str | None = None
     fetched: float = 0.0
+    error: Exception | None = None  # of the last request, None if it succeeded
+    failed: float = 0.0
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
 
@@ -53,20 +59,32 @@ async def async_get_bulletin(hass: HomeAssistant, language: str) -> dict:
     async with copy.lock:
         if copy.data is not None and time.monotonic() - copy.fetched < SHARE_SECONDS:
             return copy.data
-        headers = {"If-None-Match": copy.etag} if copy.etag and copy.data is not None else {}
-        session = async_get_clientsession(hass)
-        async with session.get(BULLETIN_URL.format(lang=language), headers=headers, timeout=25) as resp:
-            if resp.status == 304 and copy.data is not None:
-                copy.fetched = time.monotonic()
-                return copy.data
-            resp.raise_for_status()
-            data = await resp.json(content_type=None)
-            if not isinstance(data, dict):
-                raise ValueError("The SLF bulletin is not a JSON object")
-            copy.data = data
-            copy.etag = resp.headers.get("ETag")
-            copy.fetched = time.monotonic()
-            return data
+        if copy.error is not None and time.monotonic() - copy.failed < RETRY_SECONDS:
+            raise copy.error.with_traceback(None)
+        try:
+            data = await _async_download(hass, language, copy)
+        except (aiohttp.ClientError, TimeoutError, ValueError) as err:
+            copy.error, copy.failed = err, time.monotonic()
+            raise
+        copy.data, copy.error, copy.fetched = data, None, time.monotonic()
+        return data
+
+
+async def _async_download(hass: HomeAssistant, language: str, copy: _Copy) -> dict:
+    """Ask the SLF for the bulletin; the copy is returned if it is still current."""
+    headers = {"If-None-Match": copy.etag} if copy.etag and copy.data is not None else {}
+    session = async_get_clientsession(hass)
+    async with session.get(BULLETIN_URL.format(lang=language), headers=headers, timeout=25) as resp:
+        if resp.status == 304 and copy.data is not None:
+            return copy.data
+        resp.raise_for_status()
+        data = await resp.json(content_type=None)
+        # Without its list of regions it is no bulletin: every region would
+        # look unrated, as in summer.
+        if not isinstance(data, dict) or not isinstance(data.get("features"), list):
+            raise ValueError("The answer of the SLF is not a bulletin")
+        copy.etag = resp.headers.get("ETag")
+        return data
 
 
 def plain_text(value: str | None) -> str | None:

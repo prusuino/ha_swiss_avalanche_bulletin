@@ -167,3 +167,28 @@ async def test_a_reply_that_is_not_an_object_is_an_error(hass):
     session = _Session([_Response(200, ["not", "a", "bulletin"])])
     with patch.object(b, "async_get_clientsession", return_value=session), pytest.raises(ValueError):
         await b.async_get_bulletin(hass, "de")
+
+
+@pytest.mark.asyncio
+async def test_a_bulletin_without_its_regions_is_an_error(hass):
+    session = _Session([_Response(200, {"message": "maintenance"})])
+    with patch.object(b, "async_get_clientsession", return_value=session), pytest.raises(ValueError):
+        await b.async_get_bulletin(hass, "de")
+
+
+@pytest.mark.asyncio
+async def test_a_failing_service_is_left_alone_for_a_moment(hass):
+    session = _Session([_Response(503), _Response(503), _Response(200, {"features": []})])
+    with patch.object(b, "async_get_clientsession", return_value=session):
+        for _ in range(20):  # every open dashboard asks
+            with pytest.raises(TimeoutError):
+                await b.async_get_bulletin(hass, "de")
+        assert len(session.calls) == 1
+        b._copies(hass)["de"].failed -= b.RETRY_SECONDS + 1
+        with pytest.raises(TimeoutError):
+            await b.async_get_bulletin(hass, "de")
+        assert len(session.calls) == 2
+        b._copies(hass)["de"].failed -= b.RETRY_SECONDS + 1
+        assert await b.async_get_bulletin(hass, "de") == {"features": []}
+        assert await b.async_get_bulletin(hass, "de") == {"features": []}
+        assert len(session.calls) == 3

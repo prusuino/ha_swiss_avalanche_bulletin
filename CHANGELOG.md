@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.11.0 — 2026-12-22
+
+- **Fixed: in the evening the card called the level of the day after tomorrow "Tomorrow".** It now names the weekday, and the sensor is called *Danger Level Following Day*; its entity id stays the same.
+- **Fixed: the bulletin and map cards stayed on "Bulletin unavailable"** after the SLF was back. They recover on their own now.
+- **Fixed: the triggers for a danger level reached or changed could fire after an outage** although the level was the same.
+- While the SLF is down, open dashboards no longer send it one request after another.
+- The station card shows temperature, wind and snow in the unit you chose for the sensor.
+
 ## 1.10.2 — 2026-12-15
 
 - **README rewritten.** Short highlights at the top, the features as chapters of their own before the installation, then automations and troubleshooting. All links are full links, so they also work where the README is shown outside GitHub.

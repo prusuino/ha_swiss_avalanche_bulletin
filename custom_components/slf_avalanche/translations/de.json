@@ -190,7 +190,7 @@
         "name": "Lawinenproblem {n}"
       },
       "danger_level_tomorrow": {
-        "name": "Gefahrenstufe morgen"
+        "name": "Gefahrenstufe Folgetag"
       },
       "trend": {
         "name": "Tendenz der Gefahr"

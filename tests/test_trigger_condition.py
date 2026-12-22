@@ -3,10 +3,12 @@ automations while the bulletin of a location changes - also across the
 times without a level: outside the season and while the SLF is unreachable."""
 from __future__ import annotations
 
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import aiohttp
-from homeassistant.core import HomeAssistant
+import pytest
+from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
@@ -134,6 +136,37 @@ async def test_level_changed(hass: HomeAssistant, enable_custom_integrations) ->
         await _play(hass, entry, bulletin, None)
         await _play(hass, entry, bulletin, "low")  # back with another level
         assert len(calls) == 3
+
+
+@pytest.mark.parametrize("name", ["danger_level_reached", "danger_level_changed"])
+async def test_an_outage_right_after_the_start_is_no_change(hass: HomeAssistant, enable_custom_integrations, name: str) -> None:
+    bulletin = Bulletin()
+    bulletin.level = "considerable"
+    a, b = _patched(bulletin)
+    with a, b:
+        entry, danger = await _setup(hass, bulletin)
+        calls = await _automation(hass, trigger={"trigger": f"slf_avalanche.{name}", "target": {"entity_id": danger}})  # starts at 3
+        await _play(hass, entry, bulletin, "considerable", aiohttp.ClientError("down"))
+        await _play(hass, entry, bulletin, "considerable")
+        assert len(calls) == 0
+        await _play(hass, entry, bulletin, "moderate")
+        await _play(hass, entry, bulletin, "high", aiohttp.ClientError("down"))
+        await _play(hass, entry, bulletin, "high")
+        assert len(calls) == (1 if name == "danger_level_reached" else 2)
+
+
+async def test_a_rise_across_a_gap_fires_when_the_core_asks_twice(hass: HomeAssistant, enable_custom_integrations) -> None:
+    """With the "all" behavior the core reads the same state again."""
+    bulletin = Bulletin()
+    a, b = _patched(bulletin)
+    with a, b:
+        entry, danger = await _setup(hass, bulletin)
+        level = trigger.TRIGGERS["danger_level_reached"](hass, SimpleNamespace(target={"entity_id": [danger]}, options={"minimum_level": 3, "behavior": "all"}))
+        low, gap, high = State(danger, "2"), State(danger, "unavailable"), State(danger, "4")
+        assert level.is_valid_state(low, None) is False
+        assert level.is_valid_state(high, None) and level.is_valid_state(high, None)
+        assert level.is_valid_transition(gap, high) is True
+        assert level._previous_level[danger] == 2
 
 
 async def test_conditions(hass: HomeAssistant, enable_custom_integrations) -> None:

@@ -190,7 +190,7 @@
         "name": "Problema valanghe {n}"
       },
       "danger_level_tomorrow": {
-        "name": "Grado di pericolo domani"
+        "name": "Grado di pericolo giorno successivo"
       },
       "trend": {
         "name": "Tendenza del pericolo"

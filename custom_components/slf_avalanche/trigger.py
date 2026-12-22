@@ -82,7 +82,9 @@ else:
         fire. Such a change is therefore let through and judged against the
         last level seen before the gap. The core asks is_valid_state for
         every reading with a value and only then is_valid_transition, so the
-        levels are remembered there.
+        levels are remembered there. It may ask more than once for the same
+        reading (pending durations, the "all" behavior); only another one
+        moves on.
         """
 
         _domain_specs = DANGER_SPECS
@@ -90,15 +92,24 @@ else:
 
         def __init__(self, hass: HomeAssistant, config) -> None:
             super().__init__(hass, config)
-            self._last_level: dict[str, int] = {}
+            self._last_state: dict[str, State] = {}
             self._previous_level: dict[str, int | None] = {}
 
         def entity_filter(self, entities: set[str]) -> set[str]:
-            return _own_danger_entities(self._hass, super().entity_filter(entities))
+            # Start from the level the sensors show now, so that an outage
+            # right after the automation starts is judged against it.
+            kept = _own_danger_entities(self._hass, super().entity_filter(entities))
+            for entity_id in kept:
+                state = self._hass.states.get(entity_id)
+                if entity_id not in self._last_state and state is not None and _level(state) is not None:
+                    self._last_state[entity_id] = state
+            return kept
 
-        def _remember(self, state: State, level: int) -> None:
-            self._previous_level[state.entity_id] = self._last_level.get(state.entity_id)
-            self._last_level[state.entity_id] = level
+        def _remember(self, state: State) -> None:
+            last = self._last_state.get(state.entity_id)
+            if state is not last:
+                self._previous_level[state.entity_id] = _level(last) if last is not None else None
+                self._last_state[state.entity_id] = state
 
         def _before(self, from_state: State, to_state: State) -> int | None:
             """The level before this change; across a gap the last one seen."""
@@ -121,7 +132,7 @@ else:
             if level is None:
                 report_not_triggered("level_not_numeric", entity_id=state.entity_id)
                 return False
-            self._remember(state, level)
+            self._remember(state)
             return True
 
     class _DangerLevelReached(_LevelTrigger):
@@ -148,7 +159,7 @@ else:
             if level is None:
                 report_not_triggered("level_not_numeric", entity_id=state.entity_id)
                 return False
-            self._remember(state, level)
+            self._remember(state)
             return level >= self._minimum
 
     TRIGGERS: dict[str, type[Trigger]] = {

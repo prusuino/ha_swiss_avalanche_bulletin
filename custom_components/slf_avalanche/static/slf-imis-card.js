@@ -108,6 +108,18 @@ function slfImisState(hass, station, key) {
   return Number.isFinite(value) ? { value, attrs: st.attributes || {} } : null;
 }
 
+/* The unit the sensor shows: the user can choose another one per entity. */
+function slfImisUnit(st, fallback) {
+  return (st && st.attrs.unit_of_measurement) || fallback;
+}
+
+/* A wind speed as [number, unit]: m/s, the unit of the station, is shown in
+ * km/h, any unit the user has chosen as it is. */
+function slfImisWind(st) {
+  const unit = slfImisUnit(st, 'm/s');
+  return unit === 'm/s' ? [(st.value * 3.6).toFixed(0), 'km/h'] : [st.value.toFixed(0), unit];
+}
+
 function slfImisCardinal(deg) {
   const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
   return dirs[Math.round(((deg % 360) + 360) % 360 / 45) % 8];
@@ -213,23 +225,30 @@ class SlfImisStationCard extends HTMLElement {
     let html = '';
     if (hs) {
       html += `<div class="hero"><div class="icon">❄️</div><div>
-        <div><span class="value">${Math.round(hs.value)}</span> <span class="unit">cm</span></div>
+        <div><span class="value">${Math.round(hs.value)}</span> <span class="unit">${slfImisEsc(slfImisUnit(hs, 'cm'))}</span></div>
         <div class="label">${L.snow_height}</div></div></div>`;
     }
     // Outside the snow depth block: a study plot can report new snow without
     // a snow depth. Below 1 cm one decimal, so 0.3 cm does not read "0 cm".
     if (hn && hn.value > 0) {
       const newSnow = hn.value < 1 ? hn.value.toFixed(1) : Math.round(hn.value);
-      html += `<span class="chip">🌨 ${L.new_snow}: ${newSnow} cm</span>`;
+      html += `<span class="chip">🌨 ${L.new_snow}: ${newSnow} ${slfImisEsc(slfImisUnit(hn, 'cm'))}</span>`;
     }
-    if (hnw && hnw.value > 0) html += `<span class="chip">💧 ${L.water_equivalent}: ${hnw.value.toFixed(1)} mm</span>`;
+    if (hnw && hnw.value > 0) {
+      const unit = slfImisUnit(hnw, 'mm');
+      html += `<span class="chip">💧 ${L.water_equivalent}: ${hnw.value.toFixed(unit === 'in' ? 2 : 1)} ${slfImisEsc(unit)}</span>`;
+    }
     const rows = [];
-    if (ta) rows.push([L.air, `${ta.value.toFixed(1)} °C`]);
-    if (tss) rows.push([L.surface, `${tss.value.toFixed(1)} °C`]);
+    if (ta) rows.push([L.air, `${ta.value.toFixed(1)} ${slfImisEsc(slfImisUnit(ta, '°C'))}`]);
+    if (tss) rows.push([L.surface, `${tss.value.toFixed(1)} ${slfImisEsc(slfImisUnit(tss, '°C'))}`]);
     if (rh) rows.push([L.humidity, `${Math.round(rh.value)} %`]);
     if (vw) {
-      let windText = `${(vw.value * 3.6).toFixed(0)} km/h`;
-      if (vg) windText += ` (${L.gusts} ${(vg.value * 3.6).toFixed(0)})`;
+      const [speed, unit] = slfImisWind(vw);
+      let windText = `${speed} ${slfImisEsc(unit)}`;
+      if (vg) {
+        const [gust, gustUnit] = slfImisWind(vg);
+        windText += ` (${L.gusts} ${gust}${gustUnit === unit ? '' : ` ${slfImisEsc(gustUnit)}`})`;
+      }
       if (dw) windText += ` <span class="wind-arrow" style="transform: rotate(${Math.round(dw.value) + 180}deg)">↑</span> ${slfImisCardinal(dw.value)}`;
       rows.push([L.wind, windText]);
     }
@@ -304,7 +323,7 @@ const SLF_BULLETIN_L10N = {
   de: {
     map: 'Lawinengefahr Schweiz', no_bulletin: 'Zurzeit kein Lawinenbulletin (ausserhalb der Saison).',
     no_rating: 'Für diese Region gibt es zurzeit keine Gefahrenstufe.', unrated: 'keine Einstufung',
-    tomorrow: 'Morgen', valid_to: 'Gültig bis', above: 'über', below: 'unter', all_elevations: 'alle Höhenlagen',
+    following_day: 'Folgetag', valid_to: 'Gültig bis', above: 'über', below: 'unter', all_elevations: 'alle Höhenlagen',
     treeline: 'Waldgrenze', new_snow_24h: 'Neuschnee 24 h', new_snow_next: 'Neuschnee Prognose',
     snowfall_limit: 'Schneefallgrenze', below_region: 'unterhalb der Region', snowpack: 'Schneedecke',
     tendency: 'Tendenz', weather: 'Wetter', problems: 'Lawinenprobleme', error: 'Bulletin nicht erreichbar.',
@@ -314,7 +333,7 @@ const SLF_BULLETIN_L10N = {
   en: {
     map: 'Avalanche danger Switzerland', no_bulletin: 'No avalanche bulletin at the moment (out of season).',
     no_rating: 'There is no danger level for this region at the moment.', unrated: 'no rating',
-    tomorrow: 'Tomorrow', valid_to: 'Valid until', above: 'above', below: 'below', all_elevations: 'all elevations',
+    following_day: 'Following day', valid_to: 'Valid until', above: 'above', below: 'below', all_elevations: 'all elevations',
     treeline: 'treeline', new_snow_24h: 'New snow 24 h', new_snow_next: 'New snow forecast',
     snowfall_limit: 'Snowfall limit', below_region: 'below the region', snowpack: 'Snowpack',
     tendency: 'Tendency', weather: 'Weather', problems: 'Avalanche problems', error: 'Bulletin unavailable.',
@@ -324,7 +343,7 @@ const SLF_BULLETIN_L10N = {
   fr: {
     map: "Danger d'avalanche Suisse", no_bulletin: "Pas de bulletin d'avalanches actuellement (hors saison).",
     no_rating: "Il n'y a actuellement pas de degré de danger pour cette région.", unrated: 'sans évaluation',
-    tomorrow: 'Demain', valid_to: "Valable jusqu'au", above: 'au-dessus de', below: 'en dessous de', all_elevations: 'toutes les altitudes',
+    following_day: 'Jour suivant', valid_to: "Valable jusqu'au", above: 'au-dessus de', below: 'en dessous de', all_elevations: 'toutes les altitudes',
     treeline: 'limite des forêts', new_snow_24h: 'Neige fraîche 24 h', new_snow_next: 'Neige fraîche prévue',
     snowfall_limit: 'Limite des chutes de neige', below_region: 'sous la région', snowpack: 'Manteau neigeux',
     tendency: 'Tendance', weather: 'Météo', problems: "Problèmes d'avalanche", error: 'Bulletin indisponible.',
@@ -334,7 +353,7 @@ const SLF_BULLETIN_L10N = {
   it: {
     map: 'Pericolo valanghe Svizzera', no_bulletin: 'Al momento nessun bollettino valanghe (fuori stagione).',
     no_rating: 'Al momento non c’è un grado di pericolo per questa regione.', unrated: 'nessuna valutazione',
-    tomorrow: 'Domani', valid_to: 'Valido fino al', above: 'sopra', below: 'sotto', all_elevations: 'tutte le quote',
+    following_day: 'Giorno successivo', valid_to: 'Valido fino al', above: 'sopra', below: 'sotto', all_elevations: 'tutte le quote',
     treeline: 'limite del bosco', new_snow_24h: 'Neve fresca 24 h', new_snow_next: 'Neve fresca prevista',
     snowfall_limit: 'Limite delle nevicate', below_region: 'sotto la regione', snowpack: 'Manto nevoso',
     tendency: 'Tendenza', weather: 'Meteo', problems: 'Problemi valanghivi', error: 'Bollettino non disponibile.',
@@ -373,8 +392,11 @@ function slfBulletinLangCode(hass) {
 
 /* One request per language for all cards on the page. It is repeated when
  * a danger-level sensor of the integration has changed (a new bulletin)
- * and at the latest after 30 minutes. */
+ * and at the latest after 30 minutes, a failed one after 5: the cards ask
+ * at every state change in Home Assistant. */
 const SLF_BULLETIN_CACHE = {};
+const SLF_BULLETIN_MAX_AGE = 30 * 60 * 1000;
+const SLF_BULLETIN_RETRY = 5 * 60 * 1000;
 
 function slfBulletinStamp(hass) {
   let stamp = '';
@@ -390,10 +412,11 @@ function slfBulletinFetch(hass) {
   const lang = slfBulletinLangCode(hass);
   const stamp = slfBulletinStamp(hass);
   const cached = SLF_BULLETIN_CACHE[lang];
-  if (cached && cached.stamp === stamp && Date.now() - cached.time < 30 * 60 * 1000) return cached.promise;
+  if (cached && cached.stamp === stamp && Date.now() - cached.time < cached.maxAge) return cached.promise;
   const promise = hass.callApi('GET', `slf_avalanche/bulletin?lang=${lang}`);
-  SLF_BULLETIN_CACHE[lang] = { stamp, time: Date.now(), promise };
-  promise.catch(() => { delete SLF_BULLETIN_CACHE[lang]; });
+  const entry = { stamp, time: Date.now(), maxAge: SLF_BULLETIN_MAX_AGE, promise };
+  SLF_BULLETIN_CACHE[lang] = entry;
+  promise.catch(() => { entry.maxAge = SLF_BULLETIN_RETRY; });
   return promise;
 }
 
@@ -473,6 +496,15 @@ function slfDateTime(iso, lang) {
   return d.toLocaleString(lang, { weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
+/* The weekday of a date (yyyy-mm-dd). The bulletin gives the level of the day
+ * after its own one; in the evening that is not tomorrow but the day after. */
+function slfWeekday(date, lang) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date || '');
+  if (!m) return '';
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12)
+    .toLocaleDateString(lang === 'de' ? 'de-CH' : lang, { weekday: 'long' });
+}
+
 class SlfAvalancheBulletinCard extends HTMLElement {
   static getStubConfig() { return {}; }
 
@@ -509,6 +541,10 @@ class SlfAvalancheBulletinCard extends HTMLElement {
   }
 
   _message(text, lang) {
+    // Remembered like a bulletin, so that the same bulletin is drawn again after it.
+    const key = JSON.stringify(['message', text, lang]);
+    if (key === this._last) return;
+    this._last = key;
     this.shadowRoot.innerHTML = `<style>${SLF_BULLETIN_STYLE}</style><ha-card><div class="msg">${slfImisEsc(text)}</div>
       <div class="attr">${slfImisEsc(SLF_ATTRIBUTION[lang])}</div></ha-card>`;
   }
@@ -531,7 +567,7 @@ class SlfAvalancheBulletinCard extends HTMLElement {
       return;
     }
     const trend = loc.trend
-      ? `<div class="row"><ha-icon icon="${SLF_TREND_ICONS[loc.trend]}"></ha-icon>${slfImisEsc(s.tomorrow)}:
+      ? `<div class="row"><ha-icon icon="${SLF_TREND_ICONS[loc.trend]}"></ha-icon>${slfImisEsc(slfWeekday(loc.tomorrow_date, lang) || s.following_day)}:
          ${slfBadge(loc.danger_level_tomorrow, loc.danger_level_tomorrow_detail, true)}
          ${slfImisEsc(loc.danger_text_tomorrow || '')} · ${slfImisEsc(s.trend[loc.trend] || '')}</div>`
       : '';
@@ -584,6 +620,7 @@ class SlfAvalancheMapCard extends HTMLElement {
     slfBulletinFetch(hass).then(
       (data) => this._render(data, lang),
       () => {
+        this._last = null; // the same bulletin has to be drawn again after this
         this.shadowRoot.innerHTML = `<style>${SLF_BULLETIN_STYLE}</style><ha-card><div class="msg">${slfImisEsc(SLF_BULLETIN_L10N[lang].error)}</div></ha-card>`;
       }
     );
