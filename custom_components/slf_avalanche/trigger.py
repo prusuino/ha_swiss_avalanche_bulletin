@@ -10,14 +10,22 @@ version the module still imports, but offers no triggers.
 """
 from __future__ import annotations
 
-import voluptuous as vol
+from typing import TYPE_CHECKING
 
 from homeassistant.components.sensor import DOMAIN as SENSOR_DOMAIN
 from homeassistant.const import CONF_FOR, CONF_OPTIONS, CONF_TARGET
 from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import config_validation as cv, entity_registry as er
 
+try:  # Home Assistant 2026.10 and newer validate with probatio
+    import probatio as vol
+except ImportError:  # pragma: no cover - older Home Assistant
+    import voluptuous as vol  # type: ignore[no-redef]
+
 from .const import DOMAIN
+
+if TYPE_CHECKING:
+    from homeassistant.helpers.trigger import NotTriggeredReasonReporter, TriggerConfig
 
 CONF_MINIMUM_LEVEL = "minimum_level"
 DEFAULT_MINIMUM_LEVEL = 3
@@ -33,7 +41,7 @@ try:
         Trigger,
     )
 except ImportError:  # Home Assistant before 2026.10: no trigger platform API
-    TRIGGERS: dict = {}
+    TRIGGERS: dict[str, type[Trigger]] = {}
 else:
     DANGER_SPECS = {SENSOR_DOMAIN: DomainSpec()}
 
@@ -90,7 +98,7 @@ else:
         _domain_specs = DANGER_SPECS
         _excluded_from_states = frozenset()
 
-        def __init__(self, hass: HomeAssistant, config) -> None:
+        def __init__(self, hass: HomeAssistant, config: TriggerConfig) -> None:
             super().__init__(hass, config)
             self._last_state: dict[str, State] = {}
             self._previous_level: dict[str, int | None] = {}
@@ -127,7 +135,7 @@ else:
             after = _level(to_state)
             return after is not None and self._before(from_state, to_state) != after
 
-        def is_valid_state(self, state: State, report_not_triggered) -> bool:
+        def is_valid_state(self, state: State, report_not_triggered: NotTriggeredReasonReporter) -> bool:
             level = _level(state)
             if level is None:
                 report_not_triggered("level_not_numeric", entity_id=state.entity_id)
@@ -145,7 +153,7 @@ else:
 
         _schema = LEVEL_SCHEMA
 
-        def __init__(self, hass: HomeAssistant, config) -> None:
+        def __init__(self, hass: HomeAssistant, config: TriggerConfig) -> None:
             super().__init__(hass, config)
             self._minimum = int(self._options.get(CONF_MINIMUM_LEVEL) or DEFAULT_MINIMUM_LEVEL)
 
@@ -154,7 +162,7 @@ else:
             after = _level(to_state)
             return after is not None and after >= self._minimum and (before is None or before < self._minimum)
 
-        def is_valid_state(self, state: State, report_not_triggered) -> bool:
+        def is_valid_state(self, state: State, report_not_triggered: NotTriggeredReasonReporter) -> bool:
             level = _level(state)
             if level is None:
                 report_not_triggered("level_not_numeric", entity_id=state.entity_id)
@@ -162,12 +170,12 @@ else:
             self._remember(state)
             return level >= self._minimum
 
-    TRIGGERS: dict[str, type[Trigger]] = {
+    TRIGGERS = {
         "danger_level_reached": _DangerLevelReached,
         "danger_level_changed": _DangerLevelChanged,
     }
 
 
-async def async_get_triggers(hass: HomeAssistant) -> dict:
+async def async_get_triggers(hass: HomeAssistant) -> dict[str, type[Trigger]]:
     """Return the triggers of this integration."""
     return TRIGGERS

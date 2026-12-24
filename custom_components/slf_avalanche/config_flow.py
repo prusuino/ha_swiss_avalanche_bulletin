@@ -14,7 +14,6 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.selector import (
@@ -24,6 +23,11 @@ from homeassistant.helpers.selector import (
     SelectSelectorMode,
 )
 from homeassistant.helpers.update_coordinator import UpdateFailed
+
+try:  # Home Assistant 2026.10 and newer validate with probatio
+    import probatio as vol
+except ImportError:  # pragma: no cover - older Home Assistant
+    import voluptuous as vol  # type: ignore[no-redef]
 
 from . import entry_stations
 from .const import (
@@ -58,7 +62,7 @@ _TYPE_LABEL = {
 }
 
 
-def _station_options(stations: list[dict]) -> list[SelectOptionDict]:
+def _station_options(stations: list[dict[str, Any]]) -> list[SelectOptionDict]:
     """Selector options for all stations, nearest first, searchable by name."""
     return [
         SelectOptionDict(
@@ -67,14 +71,14 @@ def _station_options(stations: list[dict]) -> list[SelectOptionDict]:
                 f"{s.get('label') or s['code']} "
                 f"({s['code']}, {round(s.get('elevation') or 0)} m, "
                 f"{s['distance_km']} km) "
-                f"{_TYPE_LABEL.get(s.get('type')) or s.get('canton_code') or ''}"
+                f"{_TYPE_LABEL.get(s.get('type') or '') or s.get('canton_code') or ''}"
             ).rstrip(),
         )
         for s in stations
     ]
 
 
-def _selected_stations(stations: list[dict], codes: list[str]) -> list[dict]:
+def _selected_stations(stations: list[dict[str, Any]], codes: list[str]) -> list[dict[str, Any]]:
     """Compact metadata of the selected stations for storage in the entry."""
     by_code = {s["code"]: s for s in stations}
     result = []
@@ -110,7 +114,7 @@ def _stations_configured_elsewhere(
     return codes
 
 
-def _station_title(hass: HomeAssistant, mode: str, stations: list[dict]) -> str:
+def _station_title(hass: HomeAssistant, mode: str, stations: list[dict[str, Any]]) -> str:
     labels = [s["label"] for s in stations]
     shown = ", ".join(labels[:2])
     if len(labels) > 2:
@@ -134,7 +138,7 @@ def _bulletin_schema(defaults: dict[str, Any]) -> vol.Schema:
     )
 
 
-def _station_schema(mode: str, stations: list[dict], current_codes: list[str]) -> vol.Schema:
+def _station_schema(mode: str, stations: list[dict[str, Any]], current_codes: list[str]) -> vol.Schema:
     return vol.Schema(
         {
             vol.Required(STATIONS_KEY[mode], default=current_codes): SelectSelector(
@@ -148,7 +152,7 @@ def _station_schema(mode: str, stations: list[dict], current_codes: list[str]) -
     )
 
 
-async def _async_fetch_station_list(hass: HomeAssistant, mode: str) -> list[dict]:
+async def _async_fetch_station_list(hass: HomeAssistant, mode: str) -> list[dict[str, Any]]:
     """Every station of the mode, sorted by distance from home."""
     if mode == MODE_IMIS:
         stations = await async_fetch_stations(hass)
@@ -158,7 +162,7 @@ async def _async_fetch_station_list(hass: HomeAssistant, mode: str) -> list[dict
 
 
 def _selection_errors(
-    hass: HomeAssistant, mode: str, stations: list[dict], entry: ConfigEntry | None
+    hass: HomeAssistant, mode: str, stations: list[dict[str, Any]], entry: ConfigEntry | None
 ) -> dict[str, str]:
     """Errors of a station selection: none chosen, or one taken by another entry."""
     taken = _stations_configured_elsewhere(hass, mode, entry.entry_id if entry else None)
@@ -176,9 +180,9 @@ class SlfAvalancheConfigFlow(ConfigFlow, domain=DOMAIN):
     VERSION = 1
 
     def __init__(self) -> None:
-        self._stations: dict[str, list[dict]] = {}
+        self._stations: dict[str, list[dict[str, Any]]] = {}
 
-    async def _async_station_list(self, mode: str) -> list[dict] | None:
+    async def _async_station_list(self, mode: str) -> list[dict[str, Any]] | None:
         """Every station of the mode sorted by distance from home, fetched
         once per flow; None when the list could not be read."""
         if not self._stations.get(mode):
@@ -316,14 +320,14 @@ class SlfAvalancheConfigFlow(ConfigFlow, domain=DOMAIN):
                 )
                 return self.async_abort(reason="reconfigure_successful")
 
-        stations = await self._async_station_list(mode)
-        if stations is None:
+        available = await self._async_station_list(mode)
+        if available is None:
             return self.async_abort(reason=f"{mode}_unavailable")
 
         current_codes = [s["code"] for s in entry_stations(entry)] if entry else []
         return self.async_show_form(
             step_id=step_id,
-            data_schema=_station_schema(mode, stations, current_codes),
+            data_schema=_station_schema(mode, available, current_codes),
             errors=errors,
         )
 
@@ -350,7 +354,7 @@ class SlfAvalancheOptionsFlow(OptionsFlow):
     """Manage the favourite stations of an IMIS or study plot entry."""
 
     def __init__(self) -> None:
-        self._stations: list[dict] = []
+        self._stations: list[dict[str, Any]] = []
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         mode = self.config_entry.data.get(CONF_MODE, MODE_BULLETIN)

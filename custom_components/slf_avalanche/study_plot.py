@@ -8,6 +8,9 @@ morning (06:00 UTC). Same API, license and attribution as the IMIS stations
 from __future__ import annotations
 
 from datetime import timedelta
+from typing import Any
+
+from aiohttp import ClientTimeout
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -32,21 +35,22 @@ STUDY_PLOT_CURRENT_MAX_AGE = timedelta(hours=36)
 PERIOD_IN_DAYS = 3
 
 
-async def async_fetch_study_plot_stations(hass: HomeAssistant) -> list[dict]:
+async def async_fetch_study_plot_stations(hass: HomeAssistant) -> list[dict[str, Any]]:
     """Fetch the list of active study plots."""
     session = async_get_clientsession(hass)
-    async with session.get(STUDY_PLOT_STATIONS_URL, timeout=25) as resp:
+    async with session.get(STUDY_PLOT_STATIONS_URL, timeout=ClientTimeout(total=25)) as resp:
         resp.raise_for_status()
-        return await resp.json(content_type=None)
+        result: list[dict[str, Any]] = await resp.json(content_type=None)
+        return result
 
 
-async def async_fetch_study_plot_measurements(hass: HomeAssistant, code: str) -> dict:
+async def async_fetch_study_plot_measurements(hass: HomeAssistant, code: str) -> dict[str, Any]:
     """Current readings of one study plot plus its available fields."""
     session = async_get_clientsession(hass)
     async with session.get(
         STUDY_PLOT_MEASUREMENTS_URL.format(code=code),
         params={"period_in_days": PERIOD_IN_DAYS},
-        timeout=25,
+        timeout=ClientTimeout(total=25),
     ) as resp:
         resp.raise_for_status()
         records = await resp.json(content_type=None)

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.11.1 — 2026-12-24
+
+- **Quality scale: Platinum.** The whole code is typed and checked by mypy in strict mode on every push (the last open rule, `strict-typing`). Nothing changes in what the integration does: entities, ids, attributes and settings are as before.
+
 ## 1.11.0 — 2026-12-22
 
 - **Fixed: in the evening the card called the level of the day after tomorrow "Tomorrow".** It now names the weekday, and the sensor is called *Danger Level Following Day*; its entity id stays the same.

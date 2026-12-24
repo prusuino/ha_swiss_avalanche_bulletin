@@ -15,6 +15,9 @@ import re
 import time
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
+from typing import Any
+
+from aiohttp import ClientTimeout
 
 import aiohttp
 from homeassistant.core import HomeAssistant
@@ -37,7 +40,7 @@ SUBDIVISION_RANK = {"minus": -1, "neutral": 0, "plus": 1}
 class _Copy:
     """The last bulletin fetched in one language."""
 
-    data: dict | None = None
+    data: dict[str, Any] | None = None
     etag: str | None = None
     fetched: float = 0.0
     error: Exception | None = None  # of the last request, None if it succeeded
@@ -46,10 +49,11 @@ class _Copy:
 
 
 def _copies(hass: HomeAssistant) -> dict[str, _Copy]:
-    return hass.data.setdefault(f"{DOMAIN}_bulletin", {})
+    result: dict[str, _Copy] = hass.data.setdefault(f"{DOMAIN}_bulletin", {})
+    return result
 
 
-async def async_get_bulletin(hass: HomeAssistant, language: str) -> dict:
+async def async_get_bulletin(hass: HomeAssistant, language: str) -> dict[str, Any]:
     """The current bulletin in a language, shared between the entries.
 
     Raises aiohttp.ClientError, TimeoutError or ValueError when the service
@@ -70,11 +74,11 @@ async def async_get_bulletin(hass: HomeAssistant, language: str) -> dict:
         return data
 
 
-async def _async_download(hass: HomeAssistant, language: str, copy: _Copy) -> dict:
+async def _async_download(hass: HomeAssistant, language: str, copy: _Copy) -> dict[str, Any]:
     """Ask the SLF for the bulletin; the copy is returned if it is still current."""
     headers = {"If-None-Match": copy.etag} if copy.etag and copy.data is not None else {}
     session = async_get_clientsession(hass)
-    async with session.get(BULLETIN_URL.format(lang=language), headers=headers, timeout=25) as resp:
+    async with session.get(BULLETIN_URL.format(lang=language), headers=headers, timeout=ClientTimeout(total=25)) as resp:
         if resp.status == 304 and copy.data is not None:
             return copy.data
         resp.raise_for_status()
@@ -104,16 +108,17 @@ def plain_text(value: str | None) -> str | None:
     return "\n".join(line for line in lines if line) or None
 
 
-def find_feature(bulletin: dict, region_id: str) -> dict | None:
+def find_feature(bulletin: dict[str, Any], region_id: str) -> dict[str, Any] | None:
     """The bulletin feature that lists a warning region."""
     for feature in bulletin.get("features") or []:
         regions = (feature.get("properties") or {}).get("regions") or []
         if any(r.get("regionID") == region_id for r in regions):
-            return feature
+            found: dict[str, Any] = feature
+            return found
     return None
 
 
-def worst_danger_rating(danger_ratings: list[dict]) -> dict | None:
+def worst_danger_rating(danger_ratings: list[dict[str, Any]]) -> dict[str, Any] | None:
     """The highest reported danger level (when split by elevation or time)."""
     best = None
     best_level = -1
@@ -125,22 +130,22 @@ def worst_danger_rating(danger_ratings: list[dict]) -> dict | None:
     return best
 
 
-def _subdivision(rating: dict | None) -> str | None:
+def _subdivision(rating: dict[str, Any] | None) -> str | None:
     return (((rating or {}).get("customData") or {}).get("CH") or {}).get("subdivision")
 
 
-def _core_zone(problem: dict) -> str | None:
+def _core_zone(problem: dict[str, Any]) -> str | None:
     return plain_text((((problem.get("customData") or {}).get("CH")) or {}).get("coreZoneText"))
 
 
-def _comments(value) -> str | None:
+def _comments(value: Any) -> str | None:
     """The comment text of a bulletin section (an object or a list of them)."""
     items = value if isinstance(value, list) else [value]
     texts = [plain_text((item or {}).get("comment")) for item in items if isinstance(item, dict)]
     return "\n".join(t for t in texts if t) or None
 
 
-def _level_detail(rating: dict | None) -> tuple[int | None, str | None]:
+def _level_detail(rating: dict[str, Any] | None) -> tuple[int | None, str | None]:
     """The level 1-5 of a rating and its Swiss form with subdivision (3+)."""
     level = DANGER_LEVEL_NUMBERS.get((rating or {}).get("mainValue") or "")
     if level is None:
@@ -148,7 +153,7 @@ def _level_detail(rating: dict | None) -> tuple[int | None, str | None]:
     return level, f"{level}{SUBDIVISION_SIGN.get(_subdivision(rating) or '', '')}"
 
 
-def _rank(rating: dict | None) -> tuple[int, int] | None:
+def _rank(rating: dict[str, Any] | None) -> tuple[int, int] | None:
     level = DANGER_LEVEL_NUMBERS.get((rating or {}).get("mainValue") or "")
     if level is None:
         return None
@@ -162,7 +167,7 @@ def _parse_time(value: str | None) -> datetime | None:
         return None
 
 
-def _next_day(props: dict, today_rating: dict | None) -> dict:
+def _next_day(props: dict[str, Any], today_rating: dict[str, Any] | None) -> dict[str, Any]:
     """The level the SLF expects for the day after the bulletin's day.
 
     The Swiss bulletin lists the danger level per day under
@@ -175,13 +180,13 @@ def _next_day(props: dict, today_rating: dict | None) -> dict:
     if end is None or not evolution:
         return {}
     tomorrow = (end.date() + timedelta(days=1)).isoformat()
-    rating = next((e.get("dangerRating") for e in evolution if e.get("date") == tomorrow), None)
+    rating: dict[str, Any] = next((e.get("dangerRating") or {} for e in evolution if e.get("date") == tomorrow), {})
     level, detail = _level_detail(rating)
     if level is None:
         return {}
     trend = None
     now_rank, next_rank = _rank(today_rating), _rank(rating)
-    if now_rank is not None:
+    if now_rank is not None and next_rank is not None:
         trend = "increasing" if next_rank > now_rank else "decreasing" if next_rank < now_rank else "steady"
     return {
         "danger_level_tomorrow": level,
@@ -192,7 +197,7 @@ def _next_day(props: dict, today_rating: dict | None) -> dict:
     }
 
 
-def _new_snow(period: dict | None) -> dict | None:
+def _new_snow(period: dict[str, Any] | None) -> dict[str, Any] | None:
     """New snow of a weather period: the value at the highest elevation the
     SLF gives, and all elevations as {elevation_m: cm}."""
     values = {}
@@ -206,20 +211,24 @@ def _new_snow(period: dict | None) -> dict | None:
     return {"cm": values[top], "elevation_m": top, "by_elevation": {str(k): v for k, v in sorted(values.items())}}
 
 
-def _weather(props: dict) -> dict:
+def _weather(props: dict[str, Any]) -> dict[str, Any]:
     """The structured weather of the region: the forecast period (the one
     that starts with the bulletin's validity) and the last 24 h before it."""
     periods = (((props.get("customData") or {}).get("CH")) or {}).get("weather") or []
-    periods = [p for p in periods if isinstance(p, dict) and _parse_time((p.get("period") or {}).get("start"))]
-    if not periods:
+    timed: list[tuple[datetime, dict[str, Any]]] = []
+    for period in periods:
+        begins = _parse_time((period.get("period") or {}).get("start")) if isinstance(period, dict) else None
+        if begins is not None:
+            timed.append((begins, period))
+    if not timed:
         return {}
-    periods.sort(key=lambda p: _parse_time(p["period"]["start"]))
+    timed.sort(key=lambda item: item[0])
     start = _parse_time((props.get("validTime") or {}).get("startTime"))
-    forecast = next((p for p in periods if start and _parse_time(p["period"]["start"]) >= start), None)
-    past = [p for p in periods if p is not forecast and (forecast is None or _parse_time(p["period"]["start"]) < _parse_time(forecast["period"]["start"]))]
+    forecast_begins, forecast = next(((b, p) for b, p in timed if start and b >= start), (None, None))
+    past = [p for b, p in timed if forecast_begins is None or b < forecast_begins]
     review = past[-1] if past else None
 
-    out: dict = {"new_snow_forecast": _new_snow(forecast), "new_snow_last_24h": _new_snow(review)}
+    out: dict[str, Any] = {"new_snow_forecast": _new_snow(forecast), "new_snow_last_24h": _new_snow(review)}
     if forecast:
         wind = forecast.get("wind") or {}
         out["wind_speed_forecast"] = wind.get("speedKmh")
@@ -240,7 +249,7 @@ def _weather(props: dict) -> dict:
     return out
 
 
-def region_report(feature: dict | None) -> dict:
+def region_report(feature: dict[str, Any] | None) -> dict[str, Any]:
     """What the bulletin says about one warning region.
 
     `active` is true only when the region carries a danger rating: in winter

@@ -130,7 +130,8 @@ class IssueReporter:
 @callback
 def async_clear_entry_issues(hass: HomeAssistant, entry_id: str) -> None:
     """Withdraw every issue of an entry (on unload or removal)."""
-    for host in list(hass.data.get(_UNREACHABLE, {})):
+    unreachable: dict[str, set[str]] = hass.data.get(_UNREACHABLE) or {}
+    for host in list(unreachable):
         _release_host(hass, host, entry_id)
     registry = ir.async_get(hass)
     for domain, issue_id in list(registry.issues):

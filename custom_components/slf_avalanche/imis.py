@@ -9,6 +9,9 @@ from __future__ import annotations
 
 import math
 from datetime import datetime, timedelta
+from typing import Any
+
+from aiohttp import ClientTimeout
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -46,15 +49,16 @@ def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     return 2 * EARTH_RADIUS_KM * math.asin(math.sqrt(a))
 
 
-async def async_fetch_stations(hass: HomeAssistant) -> list[dict]:
+async def async_fetch_stations(hass: HomeAssistant) -> list[dict[str, Any]]:
     """Fetch the IMIS station list."""
     session = async_get_clientsession(hass)
-    async with session.get(IMIS_STATIONS_URL, timeout=25) as resp:
+    async with session.get(IMIS_STATIONS_URL, timeout=ClientTimeout(total=25)) as resp:
         resp.raise_for_status()
-        return await resp.json(content_type=None)
+        result: list[dict[str, Any]] = await resp.json(content_type=None)
+        return result
 
 
-def stations_by_distance(stations: list[dict], lat: float, lon: float) -> list[dict]:
+def stations_by_distance(stations: list[dict[str, Any]], lat: float, lon: float) -> list[dict[str, Any]]:
     """Stations enriched with the distance to a location, nearest first."""
     result = []
     for station in stations:
@@ -66,7 +70,7 @@ def stations_by_distance(stations: list[dict], lat: float, lon: float) -> list[d
     return sorted(result, key=lambda s: s["distance_km"])
 
 
-def _measured_at(record: dict) -> datetime | None:
+def _measured_at(record: dict[str, Any]) -> datetime | None:
     """Timestamp of a measurement record as an aware UTC datetime, if usable."""
     raw = record.get("measure_date")
     if not isinstance(raw, str):
@@ -75,20 +79,20 @@ def _measured_at(record: dict) -> datetime | None:
     return dt_util.as_utc(measured) if measured is not None else None
 
 
-async def async_fetch_station_measurements(hass: HomeAssistant, code: str) -> dict:
+async def async_fetch_station_measurements(hass: HomeAssistant, code: str) -> dict[str, Any]:
     """Current measurement values of one station plus its available fields.
 
     The API returns the last 24 h in 30-minute steps, oldest first; see
     merge_records for how they become the current values.
     """
     session = async_get_clientsession(hass)
-    async with session.get(IMIS_MEASUREMENTS_URL.format(code=code), timeout=25) as resp:
+    async with session.get(IMIS_MEASUREMENTS_URL.format(code=code), timeout=ClientTimeout(total=25)) as resp:
         resp.raise_for_status()
         records = await resp.json(content_type=None)
     return merge_records(records, FIELD_MAP, IMIS_CURRENT_MAX_AGE)
 
 
-def merge_records(records: object, field_map: dict[str, str], max_age: timedelta) -> dict:
+def merge_records(records: object, field_map: dict[str, str], max_age: timedelta) -> dict[str, Any]:
     """Current values per field from a station's records, oldest first.
 
     The newest record can contain isolated nulls (sensor hiccup, a reading
@@ -127,10 +131,10 @@ def merge_records(records: object, field_map: dict[str, str], max_age: timedelta
     }
 
 
-async def async_fetch_daily_snow(hass: HomeAssistant) -> dict[str, dict]:
+async def async_fetch_daily_snow(hass: HomeAssistant) -> dict[str, dict[str, Any]]:
     """Daily snow height and 24 h new-snow sum for all stations, by code."""
     session = async_get_clientsession(hass)
-    async with session.get(IMIS_DAILY_SNOW_URL, timeout=25) as resp:
+    async with session.get(IMIS_DAILY_SNOW_URL, timeout=ClientTimeout(total=25)) as resp:
         resp.raise_for_status()
         records = await resp.json(content_type=None)
     return {

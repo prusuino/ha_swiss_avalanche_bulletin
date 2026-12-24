@@ -13,6 +13,7 @@ GET /slf_avalanche/static/slf-imis-card.js
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 from aiohttp import web
 from homeassistant.components.http import KEY_HASS, HomeAssistantView
@@ -32,11 +33,11 @@ STATIC_FILES = frozenset({"slf-imis-card.js"})
 DECIMALS = 4
 
 
-def _ring(ring: list) -> list:
+def _ring(ring: list[Any]) -> list[Any]:
     return [[round(point[0], DECIMALS), round(point[1], DECIMALS)] for point in ring if len(point) >= 2]
 
 
-def _polygons(geometry: dict | None) -> list:
+def _polygons(geometry: dict[str, Any] | None) -> list[Any]:
     """The outer and inner rings of a (Multi)Polygon as a list of polygons."""
     geometry = geometry or {}
     coords = geometry.get("coordinates") or []
@@ -47,7 +48,7 @@ def _polygons(geometry: dict | None) -> list:
     return []
 
 
-def map_regions(bulletin: dict, language: str) -> list[dict]:
+def map_regions(bulletin: dict[str, Any], language: str) -> list[dict[str, Any]]:
     """Every feature of the bulletin as a map region with its level."""
     texts = DANGER_LEVEL_TEXT.get(language, DANGER_LEVEL_TEXT["en"])
     regions = []
@@ -65,7 +66,7 @@ def map_regions(bulletin: dict, language: str) -> list[dict]:
     return regions
 
 
-def localized_report(report: dict, language: str) -> dict:
+def localized_report(report: dict[str, Any], language: str) -> dict[str, Any]:
     """A region report with the texts the cards show in the given language."""
     levels = DANGER_LEVEL_TEXT.get(language, DANGER_LEVEL_TEXT["en"])
     problems = PROBLEM_TYPE_TEXT.get(language, PROBLEM_TYPE_TEXT["en"])
@@ -94,7 +95,7 @@ class SlfBulletinView(HomeAssistantView):
     name = "api:slf_avalanche:bulletin"
     requires_auth = True
 
-    async def get(self, request):
+    async def get(self, request: web.Request) -> web.Response:
         hass: HomeAssistant = request.app[KEY_HASS]
         language = request.query.get("lang") or get_language(hass)
         if language not in SUPPORTED_LANGUAGES:

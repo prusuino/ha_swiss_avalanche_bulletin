@@ -1,6 +1,8 @@
 """Swiss Avalanche Bulletin (SLF) integration."""
 from __future__ import annotations
 
+from typing import Any
+
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
@@ -84,17 +86,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: SlfAvalancheConfigEntry)
     return True
 
 
-def entry_stations(entry: ConfigEntry) -> list[dict]:
+def entry_stations(entry: ConfigEntry) -> list[dict[str, Any]]:
     """The favourite stations of a station entry (the options win over the
     data); empty for a bulletin entry."""
     key = STATIONS_KEY.get(entry.data.get(CONF_MODE, MODE_BULLETIN))
     if key is None:
         return []
-    return entry.options.get(key, entry.data.get(key) or [])
+    result: list[dict[str, Any]] = entry.options.get(key, entry.data.get(key) or [])
+    return result
 
 
 def _cleanup_stale_station_devices(
-    hass: HomeAssistant, entry: ConfigEntry, stations: list[dict]
+    hass: HomeAssistant, entry: ConfigEntry, stations: list[dict[str, Any]]
 ) -> None:
     """Remove devices of stations that are no longer selected as favourites."""
     prefixes = tuple(f"{entry.entry_id}_{kind}_" for kind in STATION_DEVICE_KINDS)

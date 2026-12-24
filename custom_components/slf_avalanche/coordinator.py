@@ -4,6 +4,9 @@ from __future__ import annotations
 import asyncio
 import logging
 from datetime import timedelta
+from typing import Any
+
+from aiohttp import ClientTimeout
 
 import aiohttp
 from homeassistant.core import HomeAssistant
@@ -43,11 +46,11 @@ def _answered(err: BaseException) -> bool:
     return isinstance(err, ValueError)
 
 
-async def async_resolve_sector(hass: HomeAssistant, lat: float, lon: float) -> dict:
+async def async_resolve_sector(hass: HomeAssistant, lat: float, lon: float) -> dict[str, Any]:
     """Determine the SLF warning region (sector) for a coordinate."""
     session = async_get_clientsession(hass)
-    params = {"lat": lat, "lon": lon, "date": dt_util.now().date().isoformat()}
-    async with session.get(SECTOR_URL, params=params, timeout=25) as resp:
+    params: dict[str, str | float] = {"lat": lat, "lon": lon, "date": dt_util.now().date().isoformat()}
+    async with session.get(SECTOR_URL, params=params, timeout=ClientTimeout(total=25)) as resp:
         if resp.status == 404:
             raise UpdateFailed(
                 "No SLF warning region found for these coordinates",
@@ -59,7 +62,7 @@ async def async_resolve_sector(hass: HomeAssistant, lat: float, lon: float) -> d
     return {"sector_id": data["sector_id"], "sector_name": data["sector_name"]}
 
 
-class SlfAvalancheCoordinator(DataUpdateCoordinator[dict]):
+class SlfAvalancheCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """Fetches the sector assignment (once) and the bulletin (hourly).
 
     The bulletin itself is shared between all bulletin entries and read in
@@ -84,10 +87,10 @@ class SlfAvalancheCoordinator(DataUpdateCoordinator[dict]):
         )
         self._latitude = latitude
         self._longitude = longitude
-        self._sector: dict | None = None
+        self._sector: dict[str, Any] | None = None
         self.issues = IssueReporter(hass, entry_id) if entry_id else None
 
-    async def _async_update_data(self) -> dict:
+    async def _async_update_data(self) -> dict[str, Any]:
         if self._sector is None:
             try:
                 self._sector = await async_resolve_sector(self.hass, self._latitude, self._longitude)
@@ -131,7 +134,7 @@ class SlfAvalancheCoordinator(DataUpdateCoordinator[dict]):
         }
 
 
-class _StationCoordinator(DataUpdateCoordinator[dict]):
+class _StationCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """Fetches the current values of the selected stations, all at once.
 
     Data: dict keyed by station code with {"values", "dates", "fields",
@@ -149,7 +152,7 @@ class _StationCoordinator(DataUpdateCoordinator[dict]):
     def __init__(
         self,
         hass: HomeAssistant,
-        stations: list[dict],
+        stations: list[dict[str, Any]],
         name: str,
         entry_id: str | None,
         update_interval: timedelta,
@@ -163,10 +166,10 @@ class _StationCoordinator(DataUpdateCoordinator[dict]):
         # once when they are back, not on every refresh in between.
         self._failed: set[str] = set()
 
-    async def _async_fetch_measurements(self, code: str) -> dict:
+    async def _async_fetch_measurements(self, code: str) -> dict[str, Any]:
         raise NotImplementedError
 
-    async def _fetch_station(self, code: str) -> dict | Exception:
+    async def _fetch_station(self, code: str) -> dict[str, Any] | Exception:
         """Measurements of one station, or the error when it cannot be fetched."""
         try:
             data = await self._async_fetch_measurements(code)
@@ -182,7 +185,7 @@ class _StationCoordinator(DataUpdateCoordinator[dict]):
             _LOGGER.info("%s %s reachable again", self._kind, code)
         return data
 
-    def _station_failed(self, station: dict) -> None:
+    def _station_failed(self, station: dict[str, Any]) -> None:
         if self.issues:
             code = station["code"]
             self.issues.failure(
@@ -192,15 +195,15 @@ class _StationCoordinator(DataUpdateCoordinator[dict]):
                 suffix=code,
             )
 
-    async def _async_fetch_all(self) -> dict[str, dict]:
+    async def _async_fetch_all(self) -> dict[str, dict[str, Any]]:
         """Every selected station that answered, by code."""
         # All stations at once rather than one after the other, so the first
         # refresh at entry setup does not wait for N sequential requests.
         fetched = await asyncio.gather(
             *(self._fetch_station(station["code"]) for station in self.stations)
         )
-        result: dict[str, dict] = {}
-        errors: list[tuple[dict, Exception]] = []
+        result: dict[str, dict[str, Any]] = {}
+        errors: list[tuple[dict[str, Any], Exception]] = []
         for station, data in zip(self.stations, fetched):
             if isinstance(data, Exception):
                 errors.append((station, data))
@@ -230,7 +233,7 @@ class _StationCoordinator(DataUpdateCoordinator[dict]):
             )
         return result
 
-    async def _async_update_data(self) -> dict:
+    async def _async_update_data(self) -> dict[str, Any]:
         return await self._async_fetch_all()
 
 
@@ -248,7 +251,7 @@ class ImisCoordinator(_StationCoordinator):
     _station_issue_after = 12
 
     def __init__(
-        self, hass: HomeAssistant, stations: list[dict], name: str, entry_id: str | None = None
+        self, hass: HomeAssistant, stations: list[dict[str, Any]], name: str, entry_id: str | None = None
     ) -> None:
         super().__init__(
             hass,
@@ -258,10 +261,10 @@ class ImisCoordinator(_StationCoordinator):
             timedelta(minutes=IMIS_UPDATE_INTERVAL_MINUTES),
         )
 
-    async def _async_fetch_measurements(self, code: str) -> dict:
+    async def _async_fetch_measurements(self, code: str) -> dict[str, Any]:
         return await async_fetch_station_measurements(self.hass, code)
 
-    async def _async_update_data(self) -> dict:
+    async def _async_update_data(self) -> dict[str, Any]:
         try:
             daily = await async_fetch_daily_snow(self.hass)
         except Exception as err:  # noqa: BLE001 - daily snow is an optional extra
@@ -287,7 +290,7 @@ class StudyPlotCoordinator(_StationCoordinator):
     _station_issue_after = 12
 
     def __init__(
-        self, hass: HomeAssistant, stations: list[dict], name: str, entry_id: str | None = None
+        self, hass: HomeAssistant, stations: list[dict[str, Any]], name: str, entry_id: str | None = None
     ) -> None:
         super().__init__(
             hass,
@@ -297,5 +300,5 @@ class StudyPlotCoordinator(_StationCoordinator):
             timedelta(minutes=STUDY_PLOT_UPDATE_INTERVAL_MINUTES),
         )
 
-    async def _async_fetch_measurements(self, code: str) -> dict:
+    async def _async_fetch_measurements(self, code: str) -> dict[str, Any]:
         return await async_fetch_study_plot_measurements(self.hass, code)

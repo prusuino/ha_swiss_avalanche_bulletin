@@ -6,6 +6,9 @@ Attribution is required when using/displaying this data.
 """
 from __future__ import annotations
 
+from collections.abc import Callable
+from typing import Any
+
 from homeassistant.components.sensor import (
     SensorDeviceClass,
     SensorEntity,
@@ -25,6 +28,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceEntryType
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.typing import StateType
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import slugify
 
@@ -40,7 +44,7 @@ PARALLEL_UPDATES = 0
 ATTRIBUTION = "Data: WSL Institute for Snow and Avalanche Research SLF (CC BY 4.0)"
 
 # Sensor key -> (unit, device_class, state_class); names and icons come from the translation key
-IMIS_SENSOR_TYPES: dict[str, tuple] = {
+IMIS_SENSOR_TYPES: dict[str, tuple[Any, ...]] = {
     "snow_height": (UnitOfLength.CENTIMETERS, None, SensorStateClass.MEASUREMENT),
     "new_snow_1d": (UnitOfLength.CENTIMETERS, None, SensorStateClass.MEASUREMENT),
     "air_temperature": (UnitOfTemperature.CELSIUS, SensorDeviceClass.TEMPERATURE, SensorStateClass.MEASUREMENT),
@@ -52,7 +56,7 @@ IMIS_SENSOR_TYPES: dict[str, tuple] = {
 }
 
 # Study plots: one manual reading a day.
-STUDY_PLOT_SENSOR_TYPES: dict[str, tuple] = {
+STUDY_PLOT_SENSOR_TYPES: dict[str, tuple[Any, ...]] = {
     "snow_height": (UnitOfLength.CENTIMETERS, None, SensorStateClass.MEASUREMENT),
     "new_snow_1d": (UnitOfLength.CENTIMETERS, None, SensorStateClass.MEASUREMENT),
     "new_snow_water_equivalent": (
@@ -134,7 +138,7 @@ def _async_setup_station_sensors(
 
 
 def _registered_station_sensors(
-    hass: HomeAssistant, entry: ConfigEntry, stations: list[dict], sensor_cls: type[_StationSensor]
+    hass: HomeAssistant, entry: ConfigEntry, stations: list[dict[str, Any]], sensor_cls: type[_StationSensor]
 ) -> set[tuple[str, str]]:
     """(station code, sensor key) of the station sensors already in the entity registry."""
     registry = er.async_get(hass)
@@ -178,11 +182,11 @@ class SlfDangerLevelSensor(CoordinatorEntity[SlfAvalancheCoordinator], SensorEnt
         self.entity_id = f"sensor.slf_avalanche_danger_level_{_slug(entry)}_{_entry_suffix(entry)}"
 
     @property
-    def native_value(self):
+    def native_value(self) -> StateType:
         return self.coordinator.data.get("danger_level")
 
     @property
-    def extra_state_attributes(self):
+    def extra_state_attributes(self) -> dict[str, Any]:
         d = self.coordinator.data
         return {
             "active": d.get("active"),
@@ -220,11 +224,11 @@ class SlfRegionSensor(CoordinatorEntity[SlfAvalancheCoordinator], SensorEntity):
         self.entity_id = f"sensor.slf_avalanche_region_{_slug(entry)}_{_entry_suffix(entry)}"
 
     @property
-    def native_value(self):
+    def native_value(self) -> StateType:
         return self.coordinator.data.get("sector_name")
 
     @property
-    def extra_state_attributes(self):
+    def extra_state_attributes(self) -> dict[str, Any]:
         return {"sector_id": self.coordinator.data.get("sector_id")}
 
 
@@ -248,21 +252,22 @@ class SlfProblemSensor(CoordinatorEntity[SlfAvalancheCoordinator], SensorEntity)
             f"sensor.slf_avalanche_problem_{index + 1}_{_slug(entry)}_{_entry_suffix(entry)}"
         )
 
-    def _problem(self) -> dict | None:
+    def _problem(self) -> dict[str, Any] | None:
         problems = self.coordinator.data.get("avalanche_problems") or []
         if self._index < len(problems):
-            return problems[self._index]
+            result: dict[str, Any] | None = problems[self._index]
+            return result
         return None
 
     @property
-    def native_value(self):
+    def native_value(self) -> StateType:
         p = self._problem()
         if not p:
             return None
         return problem_type_text(p.get("problemType"), self.hass)
 
     @property
-    def extra_state_attributes(self):
+    def extra_state_attributes(self) -> dict[str, Any]:
         p = self._problem()
         if not p:
             return {}
@@ -277,7 +282,7 @@ class SlfProblemSensor(CoordinatorEntity[SlfAvalancheCoordinator], SensorEntity)
         }
 
 
-def _tomorrow(hass: HomeAssistant, d: dict):
+def _tomorrow(hass: HomeAssistant, d: dict[str, Any]) -> tuple[Any, dict[str, Any]]:
     return d.get("danger_level_tomorrow"), {
         "danger_text": danger_level_text(d.get("danger_main_value_tomorrow"), hass),
         "danger_level_detail": d.get("danger_level_tomorrow_detail"),
@@ -286,7 +291,7 @@ def _tomorrow(hass: HomeAssistant, d: dict):
     }
 
 
-def _trend(hass: HomeAssistant, d: dict):
+def _trend(hass: HomeAssistant, d: dict[str, Any]) -> tuple[Any, dict[str, Any]]:
     trend = d.get("trend")
     return (t(f"trend_{trend}", hass) if trend else None), {
         "trend": trend,
@@ -296,28 +301,28 @@ def _trend(hass: HomeAssistant, d: dict):
     }
 
 
-def _snow(key: str):
-    def value(hass: HomeAssistant, d: dict):
+def _snow(key: str) -> Callable[[HomeAssistant, dict[str, Any]], tuple[Any, dict[str, Any]]]:
+    def value(hass: HomeAssistant, d: dict[str, Any]) -> tuple[Any, dict[str, Any]]:
         snow = d.get(key) or {}
         return snow.get("cm"), {"elevation_m": snow.get("elevation_m"), "by_elevation": snow.get("by_elevation")}
     return value
 
 
-def _snowfall_limit(hass: HomeAssistant, d: dict):
+def _snowfall_limit(hass: HomeAssistant, d: dict[str, Any]) -> tuple[Any, dict[str, Any]]:
     limit = d.get("snowfall_limit") or {}
     return limit.get("min_m"), {"max_m": limit.get("max_m"), "below_region": limit.get("below_region")}
 
 
-def _wind(hass: HomeAssistant, d: dict):
+def _wind(hass: HomeAssistant, d: dict[str, Any]) -> tuple[Any, dict[str, Any]]:
     return d.get("wind_speed_forecast"), {"direction": d.get("wind_direction_forecast")}
 
 
-def _temperature(hass: HomeAssistant, d: dict):
+def _temperature(hass: HomeAssistant, d: dict[str, Any]) -> tuple[Any, dict[str, Any]]:
     return d.get("temperature_max"), {"elevation_m": d.get("temperature_elevation_m")}
 
 
 # key (also the translation key), unit, device class, value function, enabled by default
-BULLETIN_VALUE_SENSORS: tuple[tuple, ...] = (
+BULLETIN_VALUE_SENSORS: tuple[tuple[Any, ...], ...] = (
     ("danger_level_tomorrow", None, None, _tomorrow, True),
     ("trend", None, None, _trend, True),
     ("new_snow_forecast", UnitOfLength.CENTIMETERS, None, _snow("new_snow_forecast"), True),
@@ -338,7 +343,7 @@ class SlfBulletinValueSensor(CoordinatorEntity[SlfAvalancheCoordinator], SensorE
     _unrecorded_attributes = frozenset({"comment", "by_elevation"})
 
     def __init__(
-        self, hass: HomeAssistant, coordinator: SlfAvalancheCoordinator, entry: ConfigEntry, description: tuple
+        self, hass: HomeAssistant, coordinator: SlfAvalancheCoordinator, entry: ConfigEntry, description: tuple[Any, ...]
     ) -> None:
         super().__init__(coordinator)
         key, unit, device_class, value, enabled = description
@@ -352,14 +357,16 @@ class SlfBulletinValueSensor(CoordinatorEntity[SlfAvalancheCoordinator], SensorE
         self.entity_id = f"sensor.slf_avalanche_{key}_{_slug(entry)}_{_entry_suffix(entry)}"
 
     @property
-    def native_value(self):
-        return self._value(self.hass, self.coordinator.data)[0]
+    def native_value(self) -> StateType:
+        result: StateType = self._value(self.hass, self.coordinator.data)[0]
+        return result
 
     @property
-    def extra_state_attributes(self):
+    def extra_state_attributes(self) -> dict[str, Any]:
         if not self.coordinator.data.get("active"):
             return {}
-        return self._value(self.hass, self.coordinator.data)[1]
+        result: dict[str, Any] = self._value(self.hass, self.coordinator.data)[1]
+        return result
 
 
 class _StationSensor(CoordinatorEntity[ImisCoordinator | StudyPlotCoordinator], SensorEntity):
@@ -371,7 +378,7 @@ class _StationSensor(CoordinatorEntity[ImisCoordinator | StudyPlotCoordinator], 
     # Set by the subclasses. KIND goes into unique ids and device
     # identifiers (<entry_id>_<KIND>_<code>), ENTITY_PREFIX into the
     # suggested entity id, the keys into the localized device names.
-    SENSOR_TYPES: dict[str, tuple]
+    SENSOR_TYPES: dict[str, tuple[Any, ...]]
     KIND: str
     ENTITY_PREFIX: str
     DEVICE_NAME_KEY: str
@@ -382,7 +389,7 @@ class _StationSensor(CoordinatorEntity[ImisCoordinator | StudyPlotCoordinator], 
         hass: HomeAssistant,
         coordinator: ImisCoordinator | StudyPlotCoordinator,
         entry: ConfigEntry,
-        station: dict,
+        station: dict[str, Any],
         key: str,
     ) -> None:
         super().__init__(coordinator)
@@ -417,7 +424,7 @@ class _StationSensor(CoordinatorEntity[ImisCoordinator | StudyPlotCoordinator], 
         station_data = (coordinator.data or {}).get(code) or {}
         return set(station_data.get("fields") or [])
 
-    def _station_data(self) -> dict:
+    def _station_data(self) -> dict[str, Any]:
         return (self.coordinator.data or {}).get(self._station["code"]) or {}
 
     @property
@@ -426,7 +433,7 @@ class _StationSensor(CoordinatorEntity[ImisCoordinator | StudyPlotCoordinator], 
         return super().available and self._station["code"] in (self.coordinator.data or {})
 
     @property
-    def native_value(self):
+    def native_value(self) -> StateType:
         return (self._station_data().get("values") or {}).get(self._key)
 
     def _measured(self) -> str | None:
@@ -434,7 +441,7 @@ class _StationSensor(CoordinatorEntity[ImisCoordinator | StudyPlotCoordinator], 
         return (self._station_data().get("dates") or {}).get(self._key)
 
     @property
-    def extra_state_attributes(self):
+    def extra_state_attributes(self) -> dict[str, Any]:
         return {
             "station_code": self._station["code"],
             "station_name": self._station.get("label"),
@@ -465,7 +472,7 @@ class ImisMeasurementSensor(_StationSensor):
         return fields
 
     @property
-    def native_value(self):
+    def native_value(self) -> StateType:
         if self._key == "new_snow_1d":
             return self._station_data().get("new_snow_1d")
         return super().native_value
@@ -476,7 +483,7 @@ class ImisMeasurementSensor(_StationSensor):
         return super()._measured()
 
     @property
-    def extra_state_attributes(self):
+    def extra_state_attributes(self) -> dict[str, Any]:
         attrs = super().extra_state_attributes
         if self._key == "snow_height":
             attrs["daily_snow_height"] = self._station_data().get("daily_snow_height")
