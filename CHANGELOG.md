@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Fixed: a failed look-up of the warning region wrote the coordinates of the entry into the log**, and into the message at the entry. aiohttp puts the whole address of a request into some of its messages; now only what went wrong is said. If you have posted a log of an earlier version, look for `lat=` in it.
+
 ## 1.12.0 — 2026-12-27
 
 - **New: ask your voice assistant about the avalanche danger.** "How is the avalanche danger in Davos tomorrow?" If your assistant uses a language model with access to Assist, it can now read the bulletin of every warning region: level, avalanche problems with aspects and elevation, new snow and the level expected for the next day. Nothing to set up; it needs Home Assistant 2026.10 or newer. The names of your own places are only told where you have exposed one of their sensors.

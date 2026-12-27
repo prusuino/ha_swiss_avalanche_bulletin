@@ -133,7 +133,7 @@ async def test_unreachable_service_is_reported_with_a_translated_error(hass: Hom
         for _ in range(3):
             await coordinator.async_refresh()
     assert coordinator.last_exception.translation_key == "bulletin_unreachable"
-    assert coordinator.last_exception.translation_placeholders == {"error": "slow"}
+    assert coordinator.last_exception.translation_placeholders == {"error": "timeout"}
     # three failures in a row: worth a notice, which the next good answer withdraws
     assert "unreachable_aws.slf.ch" in _issues(hass)
     with patch(COORD + "async_get_bulletin", return_value={"features": [RATED]}):

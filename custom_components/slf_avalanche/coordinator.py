@@ -37,6 +37,17 @@ _LOGGER = logging.getLogger(__name__)
 API_ERRORS = (aiohttp.ClientError, TimeoutError, ValueError)
 
 
+def describe_error(err: BaseException) -> str:
+    """What went wrong with a request, in a few words. Not str(err): aiohttp
+    writes the address of the request into some of its messages, and that
+    holds the coordinates of the entry, which has no business in a log."""
+    if isinstance(err, aiohttp.ClientResponseError):
+        return f"HTTP {err.status} {err.message or ''}".rstrip()
+    if isinstance(err, TimeoutError):
+        return "timeout"
+    return str(err) or type(err).__name__
+
+
 def _answered(err: BaseException) -> bool:
     """Whether the service answered for this station: with a client error
     status or with something that is not JSON. Not reaching it in time, and a
@@ -104,10 +115,10 @@ class SlfAvalancheCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 if self.issues:
                     self.issues.unreachable(BULLETIN_HOST)
                 raise UpdateFailed(
-                    f"Could not determine the SLF warning region: {err}",
+                    f"Could not determine the SLF warning region: {describe_error(err)}",
                     translation_domain=DOMAIN,
                     translation_key="region_lookup_failed",
-                    translation_placeholders={"error": str(err)},
+                    translation_placeholders={"error": describe_error(err)},
                 ) from err
             if self.issues:
                 self.issues.clear("region_unknown")
@@ -118,10 +129,10 @@ class SlfAvalancheCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if self.issues:
                 self.issues.unreachable(BULLETIN_HOST)
             raise UpdateFailed(
-                f"SLF bulletin unreachable: {err}",
+                f"SLF bulletin unreachable: {describe_error(err)}",
                 translation_domain=DOMAIN,
                 translation_key="bulletin_unreachable",
-                translation_placeholders={"error": str(err)},
+                translation_placeholders={"error": describe_error(err)},
             ) from err
         if self.issues:
             self.issues.reachable(BULLETIN_HOST)
