@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.12.0 — 2026-12-27
 
 - **New: ask your voice assistant about the avalanche danger.** "How is the avalanche danger in Davos tomorrow?" If your assistant uses a language model with access to Assist, it can now read the bulletin of every warning region: level, avalanche problems with aspects and elevation, new snow and the level expected for the next day. Nothing to set up; it needs Home Assistant 2026.10 or newer. The names of your own places are only told where you have exposed one of their sensors.
 - **Fixed: an emptied name was not replaced by the name of the region.** Home Assistant leaves an emptied field out of the answer, and the dialog put the old text back.
