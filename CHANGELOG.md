@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.12.1 — 2026-12-27
 
 - **Fixed: a failed look-up of the warning region wrote the coordinates of the entry into the log**, and into the message at the entry. aiohttp puts the whole address of a request into some of its messages; now only what went wrong is said. If you have posted a log of an earlier version, look for `lat=` in it.
 
