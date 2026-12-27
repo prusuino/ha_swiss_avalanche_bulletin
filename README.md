@@ -24,6 +24,7 @@ A Home Assistant custom integration for the official Swiss **avalanche bulletin*
 - **IMIS stations and study plots**: snow depth, new snow, temperatures and wind from about 300 measuring sites of the SLF
 - **Made for the automation editor**: triggers, conditions and a notification blueprint, no templates needed
 - **No value rather than a stale one**: outside the season and in regions without a rating the sensors report nothing
+- **Ask your voice assistant**: with a language model behind it, it reads out the danger level of any warning region ([how it works](https://github.com/prusuino/ha_swiss_avalanche_bulletin#voice-assistant))
 
 ![The danger map of Switzerland coloured by danger level with three locations outlined, next to the bulletin card for Zermatt showing level 3=, the core zone, tomorrow's level, two avalanche problems with aspect roses, new snow and the snowfall limit](docs/bulletin.png)
 
@@ -92,6 +93,21 @@ Each study plot becomes a device with sensors for what it reports, from the same
 Their entity ids follow the IMIS scheme, `sensor.slf_studyplot_<code>_<xxxx>_<measurement>` — e.g. `sensor.slf_studyplot_5wj0_ab12_snow_height`.
 
 The reading is taken once a day (06:00 UTC) and checked for every hour. It counts as current for 36 hours, so the morning's value stays until the observer has entered the next one; after a day without a reading the sensors read unknown, and `measure_date` tells when the shown value was read. A study plot that cannot be fetched at all is `unavailable`, and after twelve hours a repair notice says so.
+
+## Voice assistant
+
+If your voice assistant uses a language model (one of Home Assistant's conversation integrations for cloud or local models, with **Assist** selected under *Control Home Assistant*), it can read the avalanche bulletin by itself, from Home Assistant 2026.10 on. There is nothing to configure. Ask for example:
+
+- "How is the avalanche danger in Davos tomorrow?"
+- "What are the avalanche problems around Zermatt?"
+- "How much new snow is expected in the Prättigau?"
+
+It works for every warning region of the bulletin, not only for the places you have set up. Good to know:
+
+- **The names are those of the SLF.** Usually a resort or a valley. If a place is not one of them, the assistant gets the list and picks or asks for the region the place lies in; check that it chose the right one.
+- **Your own places.** If you expose one of their sensors to the assistant (**Settings → Voice assistants → Expose**), the language model is told their names. Without that, they are not passed on. What you ask, and the answers, go to the model you have chosen.
+- **No substitute for the bulletin.** Read the full bulletin on [slf.ch](https://www.slf.ch) before a tour. A language model can get things wrong, and a level says nothing about a single slope.
+- **Not without a language model.** Home Assistant's built-in assistant only understands fixed sentences and does not use this.
 
 ## Automations
 

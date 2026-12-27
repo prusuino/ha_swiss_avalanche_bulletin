@@ -197,3 +197,13 @@ async def test_study_plot_options_change_the_favourites(hass: HomeAssistant, ena
         result = await hass.config_entries.options.async_configure(result["flow_id"], {CONF_STUDY_PLOTS: ["5DF0"]})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert [s["code"] for s in entry.options[CONF_STUDY_PLOTS]] == ["5DF0"]
+
+
+async def test_an_emptied_name_becomes_the_name_of_the_region(hass: HomeAssistant, enable_custom_integrations, fake_slf) -> None:
+    """Home Assistant leaves an emptied optional field out of the answer."""
+    entry = MockConfigEntry(domain=DOMAIN, unique_id="46.8_9.83", title="SLF Old", data={CONF_MODE: MODE_BULLETIN, CONF_NAME: "Old", CONF_LATITUDE: 46.8, CONF_LONGITUDE: 9.83})
+    entry.add_to_hass(hass)
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_RECONFIGURE, "entry_id": entry.entry_id})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_LATITUDE: 46.8, CONF_LONGITUDE: 9.83})
+    assert result["reason"] == "reconfigure_successful"
+    assert entry.data[CONF_NAME] not in ("", "Old")

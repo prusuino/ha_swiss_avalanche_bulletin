@@ -125,7 +125,7 @@ def _station_title(hass: HomeAssistant, mode: str, stations: list[dict[str, Any]
 
 def _bulletin_schema(defaults: dict[str, Any]) -> vol.Schema:
     name_key = (
-        vol.Optional(CONF_NAME, default=defaults[CONF_NAME])
+        vol.Optional(CONF_NAME, description={"suggested_value": defaults[CONF_NAME]})
         if defaults.get(CONF_NAME)
         else vol.Optional(CONF_NAME)
     )
