@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.12.2 — 2026-12-30
+
+- **Fixed: the weather forecast was empty while the morning bulletin was valid**, from 08:00 to 17:00 ([#5](https://github.com/prusuino/ha_swiss_avalanche_bulletin/issues/5), found by @danistst, who also named the solution). This concerned the new snow forecast, the snowfall limit, wind and temperature. The SLF's weather days run from 17:00 to 17:00, and the integration only took one that begins with the bulletin.
+- **Fixed: the new snow of the last 24 hours** was, during the same hours, that of the weather day that was still running. It is now always that of the last one that is over.
+
 ## 1.12.1 — 2026-12-27
 
 - **Fixed: a failed look-up of the warning region wrote the coordinates of the entry into the log**, and into the message at the entry. aiohttp puts the whole address of a request into some of its messages; now only what went wrong is said. If you have posted a log of an earlier version, look for `lat=` in it.

@@ -212,20 +212,24 @@ def _new_snow(period: dict[str, Any] | None) -> dict[str, Any] | None:
 
 
 def _weather(props: dict[str, Any]) -> dict[str, Any]:
-    """The structured weather of the region: the forecast period (the one
-    that starts with the bulletin's validity) and the last 24 h before it."""
+    """The structured weather of the region: the forecast period and the one
+    before it. The SLF's periods always run from 17:00 to 17:00. The evening
+    bulletin starts with one; the morning bulletin (08:00) starts within the
+    one that began the evening before. So the forecast is the first period
+    that ends after the bulletin's validity has started."""
     periods = (((props.get("customData") or {}).get("CH")) or {}).get("weather") or []
-    timed: list[tuple[datetime, dict[str, Any]]] = []
+    timed: list[tuple[datetime, datetime, dict[str, Any]]] = []
     for period in periods:
-        begins = _parse_time((period.get("period") or {}).get("start")) if isinstance(period, dict) else None
+        span = (period.get("period") or {}) if isinstance(period, dict) else {}
+        begins = _parse_time(span.get("start"))
         if begins is not None:
-            timed.append((begins, period))
+            timed.append((begins, _parse_time(span.get("end")) or begins + timedelta(days=1), period))
     if not timed:
         return {}
     timed.sort(key=lambda item: item[0])
     start = _parse_time((props.get("validTime") or {}).get("startTime"))
-    forecast_begins, forecast = next(((b, p) for b, p in timed if start and b >= start), (None, None))
-    past = [p for b, p in timed if forecast_begins is None or b < forecast_begins]
+    forecast_begins, forecast = next(((b, p) for b, e, p in timed if start and e > start), (None, None))
+    past = [p for b, _, p in timed if forecast_begins is None or b < forecast_begins]
     review = past[-1] if past else None
 
     out: dict[str, Any] = {"new_snow_forecast": _new_snow(forecast), "new_snow_last_24h": _new_snow(review)}

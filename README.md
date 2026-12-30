@@ -54,9 +54,9 @@ Per configured location:
 | `sensor.slf_avalanche_problem_1/2/3_<label>` | Up to 3 currently reported avalanche problems (e.g. wind-drifted snow, persistent weak layers, wet snow). Each includes elevation range, affected aspects (compass directions), the problem's core zone (`core_zone`) and the SLF's full plain-text explanation (`comment`, not written to the recorder). Entities report no value on days with fewer than 3 reported problems |
 | `sensor.slf_avalanche_danger_level_tomorrow_<label>` | The level (1–5) the SLF expects for the day after the bulletin's day. That is tomorrow while the morning bulletin is valid; the evening bulletin already covers tomorrow, so from about 17:00 it is the day after. The attribute `date` says which day it is; the others are `danger_text` and `danger_level_detail` with the subdivision |
 | `sensor.slf_avalanche_trend_<label>` | Increasing, steady or decreasing: the level of the following day against the one of the bulletin's day, subdivision included (3− < 3= < 3+). The attribute `trend` holds `increasing`/`steady`/`decreasing` in every language — use it in automations — next to `today`, `tomorrow` and the bulletin's tendency text (`comment`) |
-| `sensor.slf_avalanche_new_snow_last_24h_<label>` / `…new_snow_forecast_<label>` | New snow (cm) of the last 24 hours and the forecast for the next 24 hours, at the highest elevation the SLF gives for the region (`elevation_m`); `by_elevation` has all of them, e.g. 1500 m and 2500 m |
-| `sensor.slf_avalanche_snowfall_limit_<label>` | Lowest snowfall limit (m) of the next 24 hours; `max_m` the highest. When the snow line stays below the region all day the state is unknown and `below_region` is `true` |
-| `sensor.slf_avalanche_wind_forecast_<label>` / `…temperature_forecast_<label>` | Wind (km/h, attribute `direction`) and maximum temperature (°C at `elevation_m`, usually 2000 m) of the next 24 hours. **Disabled by default** — enable them under the entity settings |
+| `sensor.slf_avalanche_new_snow_last_24h_<label>` / `…new_snow_forecast_<label>` | New snow (cm) of the last full weather day and the forecast for the running one, at the highest elevation the SLF gives for the region (`elevation_m`); `by_elevation` has all of them, e.g. 1500 m and 2500 m. The SLF's weather days run from 17:00 to 17:00: the evening bulletin brings the values of the next 24 hours, and they stay until 17:00 the following day |
+| `sensor.slf_avalanche_snowfall_limit_<label>` | Lowest snowfall limit (m) of the same weather day as the new snow forecast; `max_m` the highest. When the snow line stays below the region all day the state is unknown and `below_region` is `true` |
+| `sensor.slf_avalanche_wind_forecast_<label>` / `…temperature_forecast_<label>` | Wind (km/h, attribute `direction`) and maximum temperature (°C at `elevation_m`, usually 2000 m) of the same weather day. **Disabled by default** — enable them under the entity settings |
 
 `<label>` is the label you gave the location when adding it — or, if you left it empty, the name of the resolved SLF warning region — slugified, followed by the last four characters of the config entry id so that two locations with the same label never collide: a location labelled "Home" gets something like `sensor.slf_avalanche_danger_level_home_ab12`, an unlabelled one in the Davos region `sensor.slf_avalanche_danger_level_davos_ab12`. The integration suggests these object ids itself when an entity is first created, so they do not depend on your Home Assistant language — only the displayed names are localized. Entities created by versions before 1.3.0 keep their ids without the four-character part. Like any entity, they can be renamed in the entity settings afterwards.
 
@@ -159,7 +159,7 @@ conditions:
     state: increasing
 ```
 
-**A lot of new snow expected** (numeric state trigger on the forecast for the next 24 hours, in cm):
+**A lot of new snow expected** (numeric state trigger on the forecast until 17:00, in cm):
 
 ```yaml
 triggers:

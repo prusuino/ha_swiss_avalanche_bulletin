@@ -76,6 +76,27 @@ def test_weather_of_the_forecast_and_the_day_before():
     assert report["temperature_elevation_m"] == 2000
 
 
+def test_the_morning_bulletin_has_the_forecast_too():
+    """It is valid from 08:00, within the period that began at 17:00 the day before."""
+    props = {**SWISS["properties"], "validTime": {"startTime": "2026-11-24T07:00:00Z", "endTime": "2026-11-24T16:00:00Z"}}
+    morning, evening = b.region_report({"properties": props}), b.region_report(SWISS)
+    for key in ("new_snow_forecast", "new_snow_last_24h", "snowfall_limit", "wind_speed_forecast", "temperature_max"):
+        assert morning[key] == evening[key]
+    assert morning["new_snow_forecast"]["cm"] == 6
+    # the last 24 h are a period that is over
+    assert morning["new_snow_last_24h"]["cm"] == 16
+
+
+def test_periods_without_an_end_and_all_over():
+    weather = [{**p, "period": {"start": p["period"]["start"]}} for p in SWISS["properties"]["customData"]["CH"]["weather"]]
+    props = {**SWISS["properties"], "customData": {"CH": {"weather": weather}}}
+    assert b.region_report({"properties": props})["new_snow_forecast"]["cm"] == 6
+    props["validTime"] = {"startTime": "2026-11-24T16:00:00Z", "endTime": "2026-11-25T16:00:00Z"}
+    late = b.region_report({"properties": props})
+    assert late["new_snow_forecast"] is None
+    assert late["new_snow_last_24h"]["cm"] == 6
+
+
 def test_snowfall_limit_range_and_missing_weather():
     props = dict(SWISS["properties"])
     props["validTime"] = {"startTime": "2026-11-22T16:00:00Z", "endTime": "2026-11-23T16:00:00Z"}
