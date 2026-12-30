@@ -211,6 +211,47 @@ def _new_snow(period: dict[str, Any] | None) -> dict[str, Any] | None:
     return {"cm": values[top], "elevation_m": top, "by_elevation": {str(k): v for k, v in sorted(values.items())}}
 
 
+def _hourly(period: dict[str, Any]) -> list[dict[str, Any]]:
+    """Snowfall limit and temperature of a weather period, hour by hour.
+
+    `time` is the end of the hour, as the SLF gives it. An hour without a
+    snowfall limit is either below the region (`below_region`) or, where the
+    SLF has none (reason "ERROR"), a gap.
+    """
+    hours: dict[datetime, dict[str, Any]] = {}
+    series = period.get("timeSeries") or {}
+    for name in ("snowfallLimit", "temperatures"):
+        for item in series.get(name) or []:
+            when = _parse_time(item.get("timestamp"))
+            if when is None:
+                continue
+            hour = hours.setdefault(
+                when, {"time": when.isoformat(), "snowfall_limit_m": None, "below_region": False, "temperature_c": None}
+            )
+            if name == "temperatures":
+                hour["temperature_c"] = item.get("valueC")
+            else:
+                hour["snowfall_limit_m"] = item.get("elevationM")
+                hour["below_region"] = item.get("elevationM") is None and item.get("reasonForNull") == "BELOW_REGION"
+    return [hours[when] for when in sorted(hours)]
+
+
+def hours_ahead(report: dict[str, Any], now: datetime) -> list[dict[str, Any]]:
+    """The running hour of the weather forecast and those after it.
+
+    The last hour stands in for up to an hour after its end: the evening
+    bulletin that follows it needs a moment to arrive.
+    """
+    hours: list[dict[str, Any]] = report.get("hourly") or []
+    if not hours:
+        return []
+    times = [datetime.fromisoformat(hour["time"]) for hour in hours]
+    if now < times[0] - timedelta(hours=1):
+        return []
+    ahead = [hour for when, hour in zip(times, hours, strict=True) if when > now]
+    return ahead or (hours[-1:] if now - times[-1] < timedelta(hours=1) else [])
+
+
 def _weather(props: dict[str, Any]) -> dict[str, Any]:
     """The structured weather of the region: the forecast period and the one
     before it. The SLF's periods always run from 17:00 to 17:00. The evening
@@ -234,6 +275,7 @@ def _weather(props: dict[str, Any]) -> dict[str, Any]:
 
     out: dict[str, Any] = {"new_snow_forecast": _new_snow(forecast), "new_snow_last_24h": _new_snow(review)}
     if forecast:
+        out["hourly"] = _hourly(forecast)
         wind = forecast.get("wind") or {}
         out["wind_speed_forecast"] = wind.get("speedKmh")
         out["wind_direction_forecast"] = wind.get("direction")

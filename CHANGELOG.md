@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.13.0 — 2026-12-30
+
+- **New: snowfall limit and temperature of the running hour.** The SLF gives both for every hour of its weather day, 17:00 to 17:00. Two new sensors show the value of the running hour and move on with the hour; their attributes hold the lowest and highest value of the hours still to come, and the whole day hour by hour. The temperature sensor is disabled by default.
+- **New: the bulletin card draws both as a curve.** Touch it for the value of an hour. A bar at the bottom marks the hours in which the snow line is below the region; an hour the SLF has no value for stays a gap.
+- **The new bulletin is there sooner.** The integration asks for it a few minutes after the time the SLF announces, instead of up to an hour later.
+- **The voice assistant knows the snowfall limit** of the hours until 17:00.
+- **Fixed: the bulletin card kept nothing open.** When it was drawn again, unfolded texts closed, and the dashboard could jump to its top.
+
 ## 1.12.2 — 2026-12-30
 
 - **Fixed: the weather forecast was empty while the morning bulletin was valid**, from 08:00 to 17:00 ([#5](https://github.com/prusuino/ha_swiss_avalanche_bulletin/issues/5), found by @danistst, who also named the solution). This concerned the new snow forecast, the snowfall limit, wind and temperature. The SLF's weather days run from 17:00 to 17:00, and the integration only took one that begins with the bulletin.

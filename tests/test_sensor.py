@@ -2,16 +2,19 @@
 service patched: today's level, tomorrow's, the trend and the weather."""
 from __future__ import annotations
 
+from datetime import timedelta
 from unittest.mock import patch
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.slf_avalanche.const import CONF_LATITUDE, CONF_LONGITUDE, CONF_MODE, CONF_NAME, DOMAIN, MODE_BULLETIN
+from custom_components.slf_avalanche.coordinator import next_refresh
 
 from .test_bulletin import UNRATED
-from .test_bulletin_swiss import SWISS
+from .test_bulletin_swiss import SWISS, with_hours
 
 COORD = "custom_components.slf_avalanche.coordinator."
 
@@ -65,7 +68,7 @@ async def test_rated_location(hass: HomeAssistant, enable_custom_integrations) -
 
     # wind and temperature exist but are disabled by default
     registry = er.async_get(hass)
-    for key in ("wind_forecast", "temperature_forecast"):
+    for key in ("wind_forecast", "temperature_forecast", "temperature_now"):
         assert registry.async_get(_id(hass, entry, key)).disabled_by is er.RegistryEntryDisabler.INTEGRATION
 
 
@@ -78,3 +81,36 @@ async def test_unrated_location_reports_nothing(hass: HomeAssistant, enable_cust
         state = hass.states.get(_id(hass, entry, key))
         assert state.state == "unknown"
         assert "trend" not in state.attributes
+
+
+async def test_the_running_hour(hass: HomeAssistant, freezer, enable_custom_integrations) -> None:
+    freezer.move_to("2026-11-24T11:30:00+00:00")
+    entry = await _setup(hass, {"features": [with_hours()]}, "5123")
+    entity_id = _id(hass, entry, "snowfall_limit_now")
+    limit = hass.states.get(entity_id)
+    assert limit.state == "1500"
+    assert (limit.attributes["min_m"], limit.attributes["max_m"]) == (1100, 1500)
+    assert limit.attributes["below_region"] is False and limit.attributes["below_region_expected"] is True
+    assert limit.attributes["until"] == "2026-11-24T16:00:00+00:00"
+    assert limit.attributes["hourly"][1] == {"time": "2026-11-24T13:00:00+00:00", "value": 1200}
+
+    # it moves on with the hour, without a new bulletin
+    with patch(COORD + "async_get_bulletin", side_effect=TimeoutError):
+        for hour, state, below in ((12, "1200", False), (13, "unknown", False), (14, "unknown", True), (15, "1100", False)):
+            freezer.move_to(f"2026-11-24T{hour}:00:00+00:00")
+            entry.runtime_data.bulletin.last_update_success = True
+            async_fire_time_changed(hass, dt_util.utcnow())
+            await hass.async_block_till_done()
+            entry.runtime_data.bulletin.last_update_success = True
+            entry.runtime_data.bulletin.async_update_listeners()
+            limit = hass.states.get(entity_id)
+            assert (limit.state, limit.attributes["below_region"]) == (state, below)
+
+
+def test_the_next_bulletin_is_asked_for_when_it_is_due() -> None:
+    now = dt_util.parse_datetime("2026-11-24T15:30:00+00:00")
+    hour = timedelta(hours=1)
+    assert next_refresh(None, now) == next_refresh("nonsense", now) == next_refresh("2026-11-24T18:00:00Z", now) == hour
+    assert timedelta(minutes=31) <= next_refresh("2026-11-24T16:00:00Z", now) <= timedelta(minutes=35)
+    assert next_refresh("2026-11-24T15:20:00Z", now) == timedelta(minutes=10)  # it is late
+    assert next_refresh("2026-11-24T14:00:00Z", now) == hour

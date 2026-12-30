@@ -2,6 +2,8 @@
 trend, and the weather (new snow, snowfall limit, wind, temperature)."""
 from __future__ import annotations
 
+from datetime import datetime
+
 import pytest
 
 from custom_components.slf_avalanche import bulletin as b
@@ -85,6 +87,46 @@ def test_the_morning_bulletin_has_the_forecast_too():
     assert morning["new_snow_forecast"]["cm"] == 6
     # the last 24 h are a period that is over
     assert morning["new_snow_last_24h"]["cm"] == 16
+
+
+HOURLY = {"temperatures": [{"timestamp": f"2026-11-24T{h:02}:00:00.000Z", "valueC": h - 10, "elevationM": 2000} for h in range(12, 17)],
+          "snowfallLimit": [
+              {"timestamp": "2026-11-24T12:00:00.000Z", "elevationM": 1500, "reasonForNull": None},
+              {"timestamp": "2026-11-24T13:00:00.000Z", "elevationM": 1200, "reasonForNull": None},
+              {"timestamp": "2026-11-24T14:00:00.000Z", "elevationM": None, "reasonForNull": "ERROR"},
+              {"timestamp": "2026-11-24T15:00:00.000Z", "elevationM": None, "reasonForNull": "BELOW_REGION"},
+              {"timestamp": "2026-11-24T16:00:00.000Z", "elevationM": 1100, "reasonForNull": None}]}
+
+
+def with_hours() -> dict:
+    """The Swiss feature with an hourly forecast."""
+    weather = [{**p, "timeSeries": HOURLY} if p["period"]["start"].startswith("2026-11-23") else p
+               for p in SWISS["properties"]["customData"]["CH"]["weather"]]
+    custom = {"CH": {**SWISS["properties"]["customData"]["CH"], "weather": weather}}
+    return {"properties": {**SWISS["properties"], "customData": custom}}
+
+
+def test_hours_of_the_forecast():
+    report = b.region_report(with_hours())
+    assert [h["snowfall_limit_m"] for h in report["hourly"]] == [1500, 1200, None, None, 1100]
+    # an hour the SLF has no value for is not one below the region
+    assert [h["below_region"] for h in report["hourly"]] == [False, False, False, True, False]
+    assert report["hourly"][0] == {
+        "time": "2026-11-24T12:00:00+00:00", "snowfall_limit_m": 1500, "below_region": False, "temperature_c": 2}
+
+
+@pytest.mark.parametrize(("now", "count"), [
+    ("10:59:00", 0),   # before the first hour
+    ("11:00:00", 5), ("11:59:59", 5),
+    ("12:00:00", 4),   # the next hour begins on the hour
+    ("15:59:59", 1),
+    ("16:59:00", 1),   # the evening bulletin is not here yet
+    ("17:00:00", 0),
+])
+def test_hours_ahead(now, count):
+    report = b.region_report(with_hours())
+    assert len(b.hours_ahead(report, datetime.fromisoformat(f"2026-11-24T{now}+00:00"))) == count
+    assert b.hours_ahead({}, datetime.fromisoformat(f"2026-11-24T{now}+00:00")) == []
 
 
 def test_periods_without_an_end_and_all_over():

@@ -30,9 +30,10 @@ from homeassistant.helpers.llm import (
     ToolInput,
     ToolResult,
 )
+from homeassistant.util import dt as dt_util
 
 from . import SlfAvalancheConfigEntry
-from .bulletin import async_get_bulletin, find_feature, region_report
+from .bulletin import async_get_bulletin, find_feature, hours_ahead, region_report
 from .const import CONF_NAME, DOMAIN
 from .coordinator import API_ERRORS
 from .localization import danger_level_text, get_language, problem_type_text
@@ -127,6 +128,8 @@ def _report(hass: HomeAssistant, region: str, report: dict[str, Any]) -> dict[st
     if not report.get("active"):
         return {"region": region, "note": "The bulletin gives no danger level for this region at the moment."}
     snow, past = report.get("new_snow_forecast") or {}, report.get("new_snow_last_24h") or {}
+    hours = hours_ahead(report, dt_util.utcnow())
+    limits = [hour["snowfall_limit_m"] for hour in hours if hour["snowfall_limit_m"] is not None]
     return _filled(
         region=region,
         danger_level=report.get("danger_level_detail"),
@@ -143,6 +146,13 @@ def _report(hass: HomeAssistant, region: str, report: dict[str, Any]) -> dict[st
         outlook=report.get("tendency"),
         new_snow_expected_cm=snow.get("cm"),
         new_snow_last_24h_cm=past.get("cm"),
+        snowfall_limit=_filled(
+            now_m=hours[0]["snowfall_limit_m"] if hours else None,
+            lowest_m=min(limits, default=None),
+            highest_m=max(limits, default=None),
+            below_region_at_times=any(hour["below_region"] for hour in hours) or None,
+            until=hours[-1]["time"] if limits else None,
+        ),
     )
 
 
@@ -153,7 +163,7 @@ class AvalancheTool(Tool):
     title = "Get the avalanche danger"
     description = (
         "Get the avalanche danger of a region in the Swiss Alps or the Jura from the SLF bulletin: level, avalanche "
-        "problems with aspects and elevation, new snow, and the level expected for the next day."
+        "problems with aspects and elevation, new snow, snowfall limit, and the level expected for the next day."
     )
     annotations = ToolAnnotations(read_only=True, destructive=False, idempotent=True, open_world=True)
     integration = DOMAIN

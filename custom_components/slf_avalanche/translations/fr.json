@@ -210,6 +210,12 @@
       "temperature_forecast": {
         "name": "Température maximale prévue"
       },
+      "snowfall_limit_now": {
+        "name": "Limite des chutes de neige actuelle"
+      },
+      "temperature_now": {
+        "name": "Température actuelle (prévision)"
+      },
       "snow_height": {
         "name": "Hauteur de neige"
       },

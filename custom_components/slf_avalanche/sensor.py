@@ -7,6 +7,7 @@ Attribution is required when using/displaying this data.
 from __future__ import annotations
 
 from collections.abc import Callable
+from datetime import datetime
 from typing import Any
 
 from homeassistant.components.sensor import (
@@ -28,11 +29,14 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceEntryType
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.event import async_track_time_change
 from homeassistant.helpers.typing import StateType
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.util import dt as dt_util
 from homeassistant.util import slugify
 
 from . import RuntimeData
+from .bulletin import hours_ahead
 from .const import CONF_NAME, DOMAIN, MAX_PROBLEM_SENSORS, VERSION
 from .coordinator import ImisCoordinator, SlfAvalancheCoordinator, StudyPlotCoordinator
 from .device import device_info
@@ -321,6 +325,36 @@ def _temperature(hass: HomeAssistant, d: dict[str, Any]) -> tuple[Any, dict[str,
     return d.get("temperature_max"), {"elevation_m": d.get("temperature_elevation_m")}
 
 
+def _ahead(d: dict[str, Any], key: str) -> tuple[list[dict[str, Any]], list[Any], dict[str, Any]]:
+    """The hours from now on, their values, and the attributes both sensors of the running hour have."""
+    hours = hours_ahead(d, dt_util.utcnow())
+    return hours, [hour[key] for hour in hours if hour[key] is not None], {
+        "until": hours[-1]["time"] if hours else None,
+        "hourly": [{"time": hour["time"], "value": hour[key]} for hour in d.get("hourly") or []],
+    }
+
+
+def _snowfall_limit_now(hass: HomeAssistant, d: dict[str, Any]) -> tuple[Any, dict[str, Any]]:
+    hours, limits, common = _ahead(d, "snowfall_limit_m")
+    return (hours[0]["snowfall_limit_m"] if hours else None), {
+        "below_region": hours[0]["below_region"] if hours else None,
+        "below_region_expected": any(hour["below_region"] for hour in hours) if hours else None,
+        "min_m": min(limits, default=None),
+        "max_m": max(limits, default=None),
+        **common,
+    }
+
+
+def _temperature_now(hass: HomeAssistant, d: dict[str, Any]) -> tuple[Any, dict[str, Any]]:
+    hours, temperatures, common = _ahead(d, "temperature_c")
+    return (hours[0]["temperature_c"] if hours else None), {
+        "elevation_m": d.get("temperature_elevation_m"),
+        "min": min(temperatures, default=None),
+        "max": max(temperatures, default=None),
+        **common,
+    }
+
+
 # key (also the translation key), unit, device class, value function, enabled by default
 BULLETIN_VALUE_SENSORS: tuple[tuple[Any, ...], ...] = (
     ("danger_level_tomorrow", None, None, _tomorrow, True),
@@ -330,7 +364,11 @@ BULLETIN_VALUE_SENSORS: tuple[tuple[Any, ...], ...] = (
     ("snowfall_limit", UnitOfLength.METERS, None, _snowfall_limit, True),
     ("wind_forecast", UnitOfSpeed.KILOMETERS_PER_HOUR, SensorDeviceClass.WIND_SPEED, _wind, False),
     ("temperature_forecast", UnitOfTemperature.CELSIUS, SensorDeviceClass.TEMPERATURE, _temperature, False),
+    ("snowfall_limit_now", UnitOfLength.METERS, None, _snowfall_limit_now, True),
+    ("temperature_now", UnitOfTemperature.CELSIUS, SensorDeviceClass.TEMPERATURE, _temperature_now, False),
 )
+# These change with the hour, not only with the bulletin.
+HOURLY_SENSORS = frozenset({"snowfall_limit_now", "temperature_now"})
 
 
 class SlfBulletinValueSensor(CoordinatorEntity[SlfAvalancheCoordinator], SensorEntity):
@@ -340,7 +378,7 @@ class SlfBulletinValueSensor(CoordinatorEntity[SlfAvalancheCoordinator], SensorE
 
     _attr_has_entity_name = True
     _attr_attribution = ATTRIBUTION
-    _unrecorded_attributes = frozenset({"comment", "by_elevation"})
+    _unrecorded_attributes = frozenset({"comment", "by_elevation", "hourly"})
 
     def __init__(
         self, hass: HomeAssistant, coordinator: SlfAvalancheCoordinator, entry: ConfigEntry, description: tuple[Any, ...]
@@ -348,6 +386,7 @@ class SlfBulletinValueSensor(CoordinatorEntity[SlfAvalancheCoordinator], SensorE
         super().__init__(coordinator)
         key, unit, device_class, value, enabled = description
         self._value = value
+        self._changes_hourly = key in HOURLY_SENSORS
         self._attr_translation_key = key
         self._attr_unique_id = f"{entry.entry_id}_{key}"
         self._attr_device_info = device_info(hass, entry)
@@ -355,6 +394,15 @@ class SlfBulletinValueSensor(CoordinatorEntity[SlfAvalancheCoordinator], SensorE
         self._attr_device_class = device_class
         self._attr_entity_registry_enabled_default = enabled
         self.entity_id = f"sensor.slf_avalanche_{key}_{_slug(entry)}_{_entry_suffix(entry)}"
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        if self._changes_hourly:
+            self.async_on_remove(async_track_time_change(self.hass, self._new_hour, minute=0, second=0))
+
+    @callback
+    def _new_hour(self, now: datetime) -> None:
+        self.async_write_ha_state()
 
     @property
     def native_value(self) -> StateType:

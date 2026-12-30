@@ -11,7 +11,8 @@ class Element {
   constructor() { this.innerHTML = ''; this.textContent = ''; this.style = {}; this.parts = {}; }
   attachShadow() { this.shadowRoot = new Element(); return this.shadowRoot; }
   getElementById(id) { return (this.parts[id] ??= new Element()); }
-  querySelector() { return new Element(); }
+  querySelector(selector) { return selector === 'ha-card' ? this.getElementById(selector) : new Element(); }
+  addEventListener(name) { (this.listeners ??= []).push(name); }
   querySelectorAll() { return []; }
 }
 
@@ -36,6 +37,9 @@ function load() {
 
 const settle = () => new Promise((resolve) => { setImmediate(resolve); });
 
+/* What a card shows: its own frame and what is in the <ha-card>. */
+const html = (card) => card.shadowRoot.innerHTML + (card.shadowRoot.parts['ha-card']?.innerHTML ?? '');
+
 const LOCATION = {
   entry_id: 'x', active: true, name: 'Tour', region: 'Davos', region_id: 'CH-5123', danger_level: 4, danger_level_detail: '4-',
   danger_text: 'High', trend: 'decreasing', danger_level_tomorrow: 2, danger_level_tomorrow_detail: '2+', tomorrow_date: '2026-11-28',
@@ -56,7 +60,7 @@ for (const [name, mark] of [['slf-avalanche-bulletin-card', /High/], ['slf-avala
         callApi: () => { calls += 1; return down ? Promise.reject(new Error('503')) : Promise.resolve(BULLETIN); },
       };
       await settle();
-      return card.shadowRoot.innerHTML;
+      return html(card);
     };
     assert.match(await update(), mark);
 
@@ -70,9 +74,9 @@ for (const [name, mark] of [['slf-avalanche-bulletin-card', /High/], ['slf-avala
 
     down = false;
     clock.offset += 5 * 60 * 1000 + 1000;
-    const html = await update();
-    assert.match(html, mark);
-    assert.doesNotMatch(html, /Bulletin unavailable/);
+    const shown = await update();
+    assert.match(shown, mark);
+    assert.doesNotMatch(shown, /Bulletin unavailable/);
   });
 }
 
@@ -83,9 +87,46 @@ test('the bulletin card names the day of the expected level', async () => {
     card.setConfig({});
     card.hass = { language, states: {}, callApi: () => Promise.resolve(BULLETIN) };
     await settle();
-    assert.match(card.shadowRoot.innerHTML, new RegExp(`${day}:`));
-    assert.doesNotMatch(card.shadowRoot.innerHTML, /Tomorrow|Morgen|Demain|Domani/);
+    assert.match(html(card), new RegExp(`${day}:`));
+    assert.doesNotMatch(html(card), /Tomorrow|Morgen|Demain|Domani/);
   }
+});
+
+test('the bulletin card draws the hours and moves on with them', async () => {
+  const { defined, clock } = load();
+  const now = Date.now();
+  const first = Math.ceil(now / 3600000) * 3600000 - 2 * 3600000; // two hours are over
+  const hourly = Array.from({ length: 24 }, (_, i) => ({
+    time: new Date(first + i * 3600000).toISOString(),
+    snowfall_limit_m: i === 5 || i === 6 ? null : 1000 + i * 10, below_region: i === 5, temperature_c: i / 2 - 5,
+  }));
+  const card = new defined['slf-avalanche-bulletin-card']();
+  card.setConfig({});
+  const update = async (location) => {
+    card.hass = { language: 'en', states: { [`sensor.slf_avalanche_danger_level_${location.name}`]: { attributes: { danger_level_detail: 1 } } },
+      callApi: () => Promise.resolve({ ...BULLETIN, locations: [location] }) };
+    await settle();
+    return html(card);
+  };
+  const loc = { ...LOCATION, hourly, temperature_elevation_m: 2000 };
+  let shown = await update(loc);
+  assert.match(shown, /now 1020 m/);
+  assert.match(shown, /now -4\.0 °C/);
+  assert.match(shown, /Temperature · 2000 m/);
+  const line = /<path d="(M[^"]+)" fill="none" stroke="var\(--primary-color\)"/.exec(shown)[1];
+  assert.equal(line.split('M').length - 1, 2); // hours without a value are a gap
+  const frame = card.shadowRoot.innerHTML;
+
+  clock.offset += 3600 * 1000;
+  shown = await update(loc);
+  assert.match(shown, /now 1030 m/);
+  assert.equal(card.shadowRoot.innerHTML, frame);
+  assert.equal(card.shadowRoot.listeners.length, 3); // added once
+
+  // everything below the region, no values at all, an older integration
+  const below = hourly.map((h) => ({ ...h, snowfall_limit_m: null, below_region: true }));
+  assert.doesNotMatch(await update({ ...loc, name: 'B', hourly: below }), /data-kind="snow"/);
+  assert.doesNotMatch(await update({ ...loc, name: 'C', hourly: undefined }), /class="hours"/);
 });
 
 function station(states) {

@@ -41,6 +41,9 @@
       "snowfall_limit": {
         "default": "mdi:image-filter-hdr"
       },
+      "snowfall_limit_now": {
+        "default": "mdi:image-filter-hdr"
+      },
       "wind_forecast": {
         "default": "mdi:weather-windy"
       },

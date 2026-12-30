@@ -210,6 +210,12 @@
       "temperature_forecast": {
         "name": "Maximum Temperature Forecast"
       },
+      "snowfall_limit_now": {
+        "name": "Snowfall Limit Now"
+      },
+      "temperature_now": {
+        "name": "Temperature Now (Forecast)"
+      },
       "snow_height": {
         "name": "Snow Depth"
       },

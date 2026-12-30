@@ -325,7 +325,7 @@ const SLF_BULLETIN_L10N = {
     no_rating: 'Für diese Region gibt es zurzeit keine Gefahrenstufe.', unrated: 'keine Einstufung',
     following_day: 'Folgetag', valid_to: 'Gültig bis', above: 'über', below: 'unter', all_elevations: 'alle Höhenlagen',
     treeline: 'Waldgrenze', new_snow_24h: 'Neuschnee 24 h', new_snow_next: 'Neuschnee Prognose',
-    snowfall_limit: 'Schneefallgrenze', below_region: 'unterhalb der Region', snowpack: 'Schneedecke',
+    snowfall_limit: 'Schneefallgrenze', below_region: 'unterhalb der Region', now: 'jetzt', temperature: 'Temperatur', snowpack: 'Schneedecke',
     tendency: 'Tendenz', weather: 'Wetter', problems: 'Lawinenprobleme', error: 'Bulletin nicht erreichbar.',
     no_location: 'Kein Bulletin-Ort eingerichtet.', tap: 'Region antippen für Details',
     trend: { increasing: 'zunehmend', steady: 'gleichbleibend', decreasing: 'abnehmend' },
@@ -335,7 +335,7 @@ const SLF_BULLETIN_L10N = {
     no_rating: 'There is no danger level for this region at the moment.', unrated: 'no rating',
     following_day: 'Following day', valid_to: 'Valid until', above: 'above', below: 'below', all_elevations: 'all elevations',
     treeline: 'treeline', new_snow_24h: 'New snow 24 h', new_snow_next: 'New snow forecast',
-    snowfall_limit: 'Snowfall limit', below_region: 'below the region', snowpack: 'Snowpack',
+    snowfall_limit: 'Snowfall limit', below_region: 'below the region', now: 'now', temperature: 'Temperature', snowpack: 'Snowpack',
     tendency: 'Tendency', weather: 'Weather', problems: 'Avalanche problems', error: 'Bulletin unavailable.',
     no_location: 'No bulletin location set up.', tap: 'Tap a region for details',
     trend: { increasing: 'increasing', steady: 'steady', decreasing: 'decreasing' },
@@ -345,7 +345,7 @@ const SLF_BULLETIN_L10N = {
     no_rating: "Il n'y a actuellement pas de degré de danger pour cette région.", unrated: 'sans évaluation',
     following_day: 'Jour suivant', valid_to: "Valable jusqu'au", above: 'au-dessus de', below: 'en dessous de', all_elevations: 'toutes les altitudes',
     treeline: 'limite des forêts', new_snow_24h: 'Neige fraîche 24 h', new_snow_next: 'Neige fraîche prévue',
-    snowfall_limit: 'Limite des chutes de neige', below_region: 'sous la région', snowpack: 'Manteau neigeux',
+    snowfall_limit: 'Limite des chutes de neige', below_region: 'sous la région', now: 'maintenant', temperature: 'Température', snowpack: 'Manteau neigeux',
     tendency: 'Tendance', weather: 'Météo', problems: "Problèmes d'avalanche", error: 'Bulletin indisponible.',
     no_location: 'Aucun lieu de bulletin configuré.', tap: 'Touchez une région pour les détails',
     trend: { increasing: 'en hausse', steady: 'stable', decreasing: 'en baisse' },
@@ -355,7 +355,7 @@ const SLF_BULLETIN_L10N = {
     no_rating: 'Al momento non c’è un grado di pericolo per questa regione.', unrated: 'nessuna valutazione',
     following_day: 'Giorno successivo', valid_to: 'Valido fino al', above: 'sopra', below: 'sotto', all_elevations: 'tutte le quote',
     treeline: 'limite del bosco', new_snow_24h: 'Neve fresca 24 h', new_snow_next: 'Neve fresca prevista',
-    snowfall_limit: 'Limite delle nevicate', below_region: 'sotto la regione', snowpack: 'Manto nevoso',
+    snowfall_limit: 'Limite delle nevicate', below_region: 'sotto la regione', now: 'adesso', temperature: 'Temperatura', snowpack: 'Manto nevoso',
     tendency: 'Tendenza', weather: 'Meteo', problems: 'Problemi valanghivi', error: 'Bollettino non disponibile.',
     no_location: 'Nessun luogo del bollettino configurato.', tap: 'Tocca una regione per i dettagli',
     trend: { increasing: 'in aumento', steady: 'stabile', decreasing: 'in diminuzione' },
@@ -443,6 +443,19 @@ const SLF_BULLETIN_STYLE = `
   details { margin-top: 10px; font-size: 13px; }
   details summary { cursor: pointer; color: var(--primary-color); }
   details p { white-space: pre-line; margin: 6px 0 0; }
+  .hours { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 20px; margin-top: 14px; }
+  .hhead { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
+  .hhead .l { color: var(--secondary-text-color); }
+  .hhead .v { font-weight: 500; text-align: right; }
+  .plot { position: relative; height: 56px; margin: 4px 0 0 48px; touch-action: pan-y; }
+  .plot svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .plot svg * { vector-effect: non-scaling-stroke; }
+  .plot .cursor { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--primary-text-color); display: none; }
+  .plot .y { position: absolute; right: 100%; margin-right: 6px; white-space: nowrap; transform: translateY(-50%);
+    font-size: 10px; line-height: 1; color: var(--secondary-text-color); pointer-events: none; }
+  .hticks { display: flex; justify-content: space-between; font-size: 10px; color: var(--secondary-text-color); margin: 2px 0 0 48px; }
+  .hkey { font-size: 10px; color: var(--secondary-text-color); margin: 2px 0 0 48px; }
+  .hkey::before { content: ''; display: inline-block; width: 14px; height: 3px; margin-right: 5px; vertical-align: middle; background: var(--secondary-text-color); }
   .attr { margin-top: 12px; font-size: 11px; color: var(--secondary-text-color); }
   .msg { color: var(--secondary-text-color); font-size: 14px; }
   svg.map { width: 100%; height: auto; display: block; margin-top: 8px; }
@@ -505,6 +518,65 @@ function slfWeekday(date, lang) {
     .toLocaleDateString(lang === 'de' ? 'de-CH' : lang, { weekday: 'long' });
 }
 
+const SLF_HOUR = 3600 * 1000;
+
+function slfHourValue(kind, hour, s) {
+  if (kind === 'snow') return hour.below_region ? s.below_region : hour.snowfall_limit_m == null ? '–' : `${hour.snowfall_limit_m} m`;
+  return hour.temperature_c == null ? '–' : `${Number(hour.temperature_c).toFixed(1)} °C`;
+}
+
+function slfClock(ms, lang) {
+  return new Date(ms).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' });
+}
+
+/* The running hour: the first one that is not over (its time is its end).
+ * The last one stands in for an hour, until the next bulletin is here. */
+function slfRunningHour(hours, now) {
+  const index = hours.findIndex((h) => Date.parse(h.time) > now);
+  if (index >= 0) return Date.parse(hours[index].time) - now <= SLF_HOUR ? index : -1;
+  return hours.length && now - Date.parse(hours[hours.length - 1].time) < SLF_HOUR ? hours.length - 1 : -1;
+}
+
+/* One value over the SLF's weather day (17:00 to 17:00). Hours below the
+ * region are a bar at the bottom, hours the SLF has no value for a gap. */
+function slfHourChart(kind, hours, now, s, lang, subtitle) {
+  const values = hours.map((h) => (kind === 'snow' ? h.snowfall_limit_m : h.temperature_c));
+  const known = values.filter((v) => v != null);
+  if (known.length < 2) return '';
+  const end = Date.parse(hours[hours.length - 1].time);
+  const start = Date.parse(hours[0].time) - SLF_HOUR;
+  const x = (ms) => ((ms - start) / (end - start)) * 300;
+  const lo = Math.min(...known); const hi = Math.max(...known);
+  // a small change must not look like a big one
+  const pad = Math.max(0, (kind === 'snow' ? 500 : 5) - (hi - lo)) / 2;
+  const y = (v) => 48 - ((v - (lo - pad)) / (hi - lo + 2 * pad)) * 40;
+  let line = ''; let below = ''; let pen = false;
+  hours.forEach((h, i) => {
+    const at = x(Date.parse(h.time));
+    if (values[i] == null) pen = false;
+    else { line += `${pen ? 'L' : 'M'}${at.toFixed(1)},${y(values[i]).toFixed(1)}${pen ? '' : 'h0.01'}`; pen = true; }
+    if (kind === 'snow' && h.below_region) below += `M${x(Date.parse(h.time) - SLF_HOUR).toFixed(1)},54H${at.toFixed(1)}`;
+  });
+  const running = slfRunningHour(hours, now);
+  const past = Math.max(0, Math.min(300, x(now)));
+  const unit = kind === 'snow' ? 'm' : '°C';
+  const label = kind === 'snow' ? s.snowfall_limit : s.temperature;
+  const mark = (v) => `<span class="y" style="top:${y(v).toFixed(1)}px">${slfImisEsc(kind === 'snow' ? v : Number(v).toFixed(1))} ${unit}</span>`;
+  const nowText = running >= 0 ? `${s.now} ${slfHourValue(kind, hours[running], s)}` : '';
+  const ticks = [0, 6, 12, 18, 24].map((h) => `<span>${slfImisEsc(slfClock(start + (h / 24) * (end - start), lang))}</span>`).join('');
+  return `<div class="hour" data-kind="${kind}">
+    <div class="hhead"><span class="l">${slfImisEsc(label)}${slfImisEsc(subtitle)}</span><span class="v" data-now="${slfImisEsc(nowText)}">${slfImisEsc(nowText)}</span></div>
+    <div class="plot"><svg viewBox="0 0 300 56" preserveAspectRatio="none" role="img" aria-label="${slfImisEsc(`${label}: ${lo}–${hi} ${unit}`)}">
+      <rect x="0" y="0" width="${past.toFixed(1)}" height="56" fill="var(--secondary-background-color)"/>
+      <path d="${below}" fill="none" stroke="var(--secondary-text-color)" stroke-width="3"/>
+      <path d="${line}" fill="none" stroke="var(--primary-color)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M${past.toFixed(1)},0V56" fill="none" stroke="var(--secondary-text-color)" stroke-width="1" stroke-dasharray="3 3"/></svg>
+      ${mark(hi)}${y(lo) - y(hi) >= 12 ? mark(lo) : ''}
+      <div class="cursor"></div></div>
+    <div class="hticks">${ticks}</div>
+    ${below ? `<div class="hkey">${slfImisEsc(s.below_region)}</div>` : ''}</div>`;
+}
+
 class SlfAvalancheBulletinCard extends HTMLElement {
   static getStubConfig() { return {}; }
 
@@ -540,13 +612,51 @@ class SlfAvalancheBulletinCard extends HTMLElement {
     return device && device.config_entries ? device.config_entries : null;
   }
 
+  /* The <ha-card> is made once: made anew it has no height for a moment, and
+   * the dashboard jumps to its top. Unfolded texts stay unfolded. */
+  _paint(content) {
+    const root = this.shadowRoot;
+    if (!this._framed) {
+      this._framed = true;
+      root.innerHTML = `<style>${SLF_BULLETIN_STYLE}</style><ha-card></ha-card>`;
+      root.addEventListener('pointermove', (ev) => this._point(ev));
+      root.addEventListener('pointerdown', (ev) => this._point(ev));
+      root.addEventListener('pointerout', (ev) => this._point(ev, true));
+    }
+    const card = root.querySelector('ha-card');
+    const open = [...card.querySelectorAll('details')].filter((d) => d.open).map((d) => d.dataset.text);
+    card.innerHTML = content;
+    card.querySelectorAll('details').forEach((d) => { d.open = open.includes(d.dataset.text); });
+  }
+
+  /* The value of the hour under the pointer, in place of the current one. */
+  _point(ev, leave) {
+    const plot = ev.target && ev.target.closest && ev.target.closest('.plot');
+    if (!plot || !this._hours) return;
+    const chart = plot.closest('.hour');
+    const value = chart.querySelector('.v');
+    const cursor = plot.querySelector('.cursor');
+    if (leave) {
+      value.textContent = value.dataset.now;
+      cursor.style.display = 'none';
+      return;
+    }
+    const box = plot.getBoundingClientRect();
+    const { hours, lang } = this._hours;
+    const share = (ev.clientX - box.left) / box.width;
+    const i = Math.max(0, Math.min(hours.length - 1, Math.round(share * hours.length) - 1));
+    value.textContent = `${slfClock(Date.parse(hours[i].time), lang)}  ${slfHourValue(chart.dataset.kind, hours[i], SLF_BULLETIN_L10N[lang])}`;
+    cursor.style.display = 'block';
+    cursor.style.left = `${((i + 1) / hours.length) * 100}%`;
+  }
+
   _message(text, lang) {
     // Remembered like a bulletin, so that the same bulletin is drawn again after it.
     const key = JSON.stringify(['message', text, lang]);
     if (key === this._last) return;
     this._last = key;
-    this.shadowRoot.innerHTML = `<style>${SLF_BULLETIN_STYLE}</style><ha-card><div class="msg">${slfImisEsc(text)}</div>
-      <div class="attr">${slfImisEsc(SLF_ATTRIBUTION[lang])}</div></ha-card>`;
+    this._paint(`<div class="msg">${slfImisEsc(text)}</div>
+      <div class="attr">${slfImisEsc(SLF_ATTRIBUTION[lang])}</div>`);
   }
 
   _render(data, lang) {
@@ -555,15 +665,18 @@ class SlfAvalancheBulletinCard extends HTMLElement {
     const locations = data.locations || [];
     const loc = (entries && locations.find((l) => entries.includes(l.entry_id))) || (!this._config.entity && locations[0]);
     if (!loc) return this._message(s.no_location, lang);
-    const key = JSON.stringify([loc, lang]);
+    const now = Date.now();
+    const hours = loc.hourly || [];
+    // the charts move on with the hour
+    const key = JSON.stringify([loc, lang, hours.length ? Math.floor(now / SLF_HOUR) : 0]);
     if (key === this._last) return;
     this._last = key;
     if (!loc.active) {
       const text = data.season ? s.no_rating : s.no_bulletin;
-      this.shadowRoot.innerHTML = `<style>${SLF_BULLETIN_STYLE}</style><ha-card>
+      this._paint(`
         <div class="head">${slfBadge(null)}<div><div class="title">${slfImisEsc(loc.name)}</div>
         <div class="sub">${slfImisEsc(loc.region)}</div></div></div>
-        <div class="core msg">${slfImisEsc(text)}</div><div class="attr">${slfImisEsc(SLF_ATTRIBUTION[lang])}</div></ha-card>`;
+        <div class="core msg">${slfImisEsc(text)}</div><div class="attr">${slfImisEsc(SLF_ATTRIBUTION[lang])}</div>`);
       return;
     }
     const trend = loc.trend
@@ -583,8 +696,11 @@ class SlfAvalancheBulletinCard extends HTMLElement {
       : null;
     const more = [[s.tendency, loc.tendency], [s.snowpack, loc.snowpack], [s.weather, loc.weather_forecast]]
       .filter(([, text]) => text)
-      .map(([label, text]) => `<details><summary>${slfImisEsc(label)}</summary><p>${slfImisEsc(text)}</p></details>`).join('');
-    this.shadowRoot.innerHTML = `<style>${SLF_BULLETIN_STYLE}</style><ha-card>
+      .map(([label, text]) => `<details data-text="${slfImisEsc(label)}"><summary>${slfImisEsc(label)}</summary><p>${slfImisEsc(text)}</p></details>`).join('');
+    this._hours = { hours, lang };
+    const charts = slfHourChart('snow', hours, now, s, lang, '')
+      + slfHourChart('temperature', hours, now, s, lang, loc.temperature_elevation_m ? ` · ${loc.temperature_elevation_m} m` : '');
+    this._paint(`
       <div class="head">${slfBadge(loc.danger_level, loc.danger_level_detail)}
         <div><div class="title">${slfImisEsc(loc.danger_text || '')}</div>
         <div class="sub">${slfImisEsc(loc.name === loc.region ? loc.region : `${loc.name} · ${loc.region}`)}</div></div></div>
@@ -592,9 +708,9 @@ class SlfAvalancheBulletinCard extends HTMLElement {
       ${trend}
       ${problems ? `<div class="problems">${problems}</div>` : ''}
       <div class="weather">${cell(s.new_snow_24h, snow(loc.new_snow_last_24h))}${cell(s.new_snow_next, snow(loc.new_snow_forecast))}${cell(s.snowfall_limit, limit)}</div>
+      ${charts ? `<div class="hours">${charts}</div>` : ''}
       ${more}
-      <div class="attr">${slfImisEsc(s.valid_to)} ${slfImisEsc(slfDateTime(loc.valid_to, lang))} · ${slfImisEsc(SLF_ATTRIBUTION[lang])}</div>
-    </ha-card>`;
+      <div class="attr">${slfImisEsc(s.valid_to)} ${slfImisEsc(slfDateTime(loc.valid_to, lang))} · ${slfImisEsc(SLF_ATTRIBUTION[lang])}</div>`);
   }
 }
 

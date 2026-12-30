@@ -20,6 +20,7 @@ A Home Assistant custom integration for the official Swiss **avalanche bulletin*
 - **The following day and the trend**: the level the SLF expects for the day after the bulletin's day, and whether the danger is increasing or decreasing
 - **The whole bulletin in your language**: up to three avalanche problems, core zone, snowpack and weather texts
 - **Snow and weather as values**: new snow of the last and the next 24 hours, snowfall limit, wind and temperature
+- **Hour by hour until 17:00**: the snowfall limit and temperature of the running hour as sensors, and their course as a curve in the bulletin card
 - **A danger map and a bulletin card**: all warning regions in the colours of the European danger scale, your locations marked
 - **IMIS stations and study plots**: snow depth, new snow, temperatures and wind from about 300 measuring sites of the SLF
 - **Made for the automation editor**: triggers, conditions and a notification blueprint, no templates needed
@@ -56,6 +57,8 @@ Per configured location:
 | `sensor.slf_avalanche_trend_<label>` | Increasing, steady or decreasing: the level of the following day against the one of the bulletin's day, subdivision included (3− < 3= < 3+). The attribute `trend` holds `increasing`/`steady`/`decreasing` in every language — use it in automations — next to `today`, `tomorrow` and the bulletin's tendency text (`comment`) |
 | `sensor.slf_avalanche_new_snow_last_24h_<label>` / `…new_snow_forecast_<label>` | New snow (cm) of the last full weather day and the forecast for the running one, at the highest elevation the SLF gives for the region (`elevation_m`); `by_elevation` has all of them, e.g. 1500 m and 2500 m. The SLF's weather days run from 17:00 to 17:00: the evening bulletin brings the values of the next 24 hours, and they stay until 17:00 the following day |
 | `sensor.slf_avalanche_snowfall_limit_<label>` | Lowest snowfall limit (m) of the same weather day as the new snow forecast; `max_m` the highest. When the snow line stays below the region all day the state is unknown and `below_region` is `true` |
+| `sensor.slf_avalanche_snowfall_limit_now_<label>` | Snowfall limit (m) of the running hour. `min_m` and `max_m` are the lowest and highest one from now until the end of the weather day (`until`, 17:00), `hourly` the whole day (`time` is the end of the hour). While the snow line is below the region the state is unknown and `below_region` is `true`; `below_region_expected` says whether that happens in the remaining hours |
+| `sensor.slf_avalanche_temperature_now_<label>` | Temperature (°C at `elevation_m`, usually 2000 m) the bulletin gives for the running hour, with `min`, `max`, `until` and `hourly` like above. It is a forecast, not a measurement. **Disabled by default** |
 | `sensor.slf_avalanche_wind_forecast_<label>` / `…temperature_forecast_<label>` | Wind (km/h, attribute `direction`) and maximum temperature (°C at `elevation_m`, usually 2000 m) of the same weather day. **Disabled by default** — enable them under the entity settings |
 
 `<label>` is the label you gave the location when adding it — or, if you left it empty, the name of the resolved SLF warning region — slugified, followed by the last four characters of the config entry id so that two locations with the same label never collide: a location labelled "Home" gets something like `sensor.slf_avalanche_danger_level_home_ab12`, an unlabelled one in the Davos region `sensor.slf_avalanche_danger_level_davos_ab12`. The integration suggests these object ids itself when an entity is first created, so they do not depend on your Home Assistant language — only the displayed names are localized. Entities created by versions before 1.3.0 keep their ids without the four-character part. Like any entity, they can be renamed in the entity settings afterwards.
@@ -101,6 +104,7 @@ If your voice assistant uses a language model (one of Home Assistant's conversat
 - "How is the avalanche danger in Davos tomorrow?"
 - "What are the avalanche problems around Zermatt?"
 - "How much new snow is expected in the Prättigau?"
+- "How low does it snow today in the Pays d'Enhaut?"
 
 It works for every warning region of the bulletin, not only for the places you have set up. Good to know:
 
@@ -168,6 +172,17 @@ triggers:
     above: 30
 ```
 
+**The snow line drops below 1000 m today** (template trigger; a snow line below the region counts too):
+
+```yaml
+triggers:
+  - trigger: template
+    value_template: >
+      {% set limit = 'sensor.slf_avalanche_snowfall_limit_now_home_ab12' %}
+      {{ state_attr(limit, 'below_region_expected') == true
+         or (state_attr(limit, 'min_m') or 9999) < 1000 }}
+```
+
 ## Bundled cards & dashboard
 
 The integration ships three Lovelace cards in one file, and in the same file a **dashboard strategy** that assembles a complete avalanche dashboard from your config entries at display time:
@@ -175,7 +190,7 @@ The integration ships three Lovelace cards in one file, and in the same file a *
 | Card | Shows | Options |
 |---|---|---|
 | **SLF Avalanche Danger Map** (`custom:slf-avalanche-map-card`) | All warning regions of the current bulletin in the colours of the European danger scale (1 green to 5 dark red, grey = no rating); your bulletin locations are outlined and marked; tap a region for its name and level | `title` |
-| **SLF Avalanche Bulletin** (`custom:slf-avalanche-bulletin-card`) | The bulletin of one location: level with subdivision (3−, 3=, 3+), core zone, the level of the following day (with its weekday) and the trend, each avalanche problem with an icon, an aspect rose (the slopes concerned, filled) and its elevation band, new snow of the last and next 24 hours, snowfall limit, and the tendency, snowpack and weather texts to unfold | `entity`: the location's danger-level sensor (without it, the first location) |
+| **SLF Avalanche Bulletin** (`custom:slf-avalanche-bulletin-card`) | The bulletin of one location: level with subdivision (3−, 3=, 3+), core zone, the level of the following day (with its weekday) and the trend, each avalanche problem with an icon, an aspect rose (the slopes concerned, filled) and its elevation band, new snow of the last and next 24 hours, snowfall limit, both snowfall limit and temperature as a curve from 17:00 to 17:00 (touch it for the value of an hour), and the tendency, snowpack and weather texts to unfold | `entity`: the location's danger-level sensor (without it, the first location) |
 | **SLF Station** (`custom:slf-imis-station-card`) | Snow depth as the hero value, new snow, temperatures, wind with direction arrow, measurement age; for a study plot snow depth, new snow and its water equivalent | visual editor |
 
 The two bulletin cards follow the Home Assistant language and read the bulletin from the integration (`/api/slf_avalanche/bulletin`, for logged-in users only), which answers from its shared download — a card adds no request to the SLF. The problem icons are Material Design Icons chosen for this integration, not the official EAWS pictograms. Every card carries the required SLF attribution.
@@ -336,7 +351,7 @@ The integration is listed in the Marketplace default catalog (formerly the HACS 
 - **The region is not the one I expected.** The region sensor shows the warning region the SLF resolved for your coordinates. Give the entry another location with **Reconfigure** (see [Setup](https://github.com/prusuino/ha_swiss_avalanche_bulletin#setup)).
 - **A repair notice says the SLF knows no warning region for the location.** The warning regions cover Switzerland and adjacent border areas only (see [Notes](https://github.com/prusuino/ha_swiss_avalanche_bulletin#notes)).
 - **The wind and temperature forecast sensors are missing.** They are disabled by default; enable them in their entity settings (see [What it provides](https://github.com/prusuino/ha_swiss_avalanche_bulletin#what-it-provides)).
-- **The snowfall limit is unknown.** The snow line stays below the region all day; the attribute `below_region` is then `true` (see [What it provides](https://github.com/prusuino/ha_swiss_avalanche_bulletin#what-it-provides)).
+- **The snowfall limit is unknown.** The snow line stays below the region all day, or for the sensor of the running hour at the moment; the attribute `below_region` is then `true` (see [What it provides](https://github.com/prusuino/ha_swiss_avalanche_bulletin#what-it-provides)).
 - **A station sensor reads unknown.** An IMIS value counts as current for 3 hours, a study plot reading for 36 hours; an older one is not shown (see [IMIS measuring stations](https://github.com/prusuino/ha_swiss_avalanche_bulletin#imis-measuring-stations) and [Study plots](https://github.com/prusuino/ha_swiss_avalanche_bulletin#study-plots)).
 - **The sensors of one station are unavailable.** That station cannot be fetched, while the others keep updating. A repair notice follows after six hours for an IMIS station and twelve for a study plot (see [Notes](https://github.com/prusuino/ha_swiss_avalanche_bulletin#notes)).
 - **The cards are not in the card picker, or the old card still shows after an update.** Register the card file as a resource and reload the page; after an update reload once with Ctrl+F5 / Cmd+Shift+R (see [Adding the card as a resource](https://github.com/prusuino/ha_swiss_avalanche_bulletin#adding-the-card-as-a-resource-once)).

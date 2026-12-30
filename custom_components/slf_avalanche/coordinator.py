@@ -3,7 +3,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from datetime import timedelta
+import random
+from datetime import datetime, timedelta
 from typing import Any
 
 from aiohttp import ClientTimeout
@@ -30,6 +31,14 @@ from .localization import get_language
 from .study_plot import async_fetch_study_plot_measurements
 
 _LOGGER = logging.getLogger(__name__)
+
+REGULAR_INTERVAL = timedelta(minutes=UPDATE_INTERVAL_MINUTES)
+# A bulletin says when the next one appears. It is asked for shortly after,
+# spread over some minutes so that not every installation asks at once, and
+# again at this interval while it is late - but not for longer than that.
+NEW_BULLETIN_DELAY = (60, 300)  # seconds
+LATE_INTERVAL = timedelta(minutes=10)
+LATE_MAX = timedelta(hours=1)
 
 # The SLF service could not be reached, did not answer in time, answered with
 # an error status or with something that is not JSON. Anything else is a bug
@@ -73,6 +82,16 @@ async def async_resolve_sector(hass: HomeAssistant, lat: float, lon: float) -> d
     return {"sector_id": data["sector_id"], "sector_name": data["sector_name"]}
 
 
+def next_refresh(next_update: str | None, now: datetime) -> timedelta:
+    """How long to wait before asking for the bulletin again."""
+    due = dt_util.parse_datetime(next_update) if next_update else None
+    if due is None or due.tzinfo is None:
+        return REGULAR_INTERVAL
+    if due > now:
+        return min(REGULAR_INTERVAL, due - now + timedelta(seconds=random.randint(*NEW_BULLETIN_DELAY)))
+    return LATE_INTERVAL if now - due < LATE_MAX else REGULAR_INTERVAL
+
+
 class SlfAvalancheCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """Fetches the sector assignment (once) and the bulletin (hourly).
 
@@ -94,7 +113,7 @@ class SlfAvalancheCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             # The entry label in the name tells the log lines of several
             # bulletin entries apart.
             name=f"{DOMAIN} {name}",
-            update_interval=timedelta(minutes=UPDATE_INTERVAL_MINUTES),
+            update_interval=REGULAR_INTERVAL,
         )
         self._latitude = latitude
         self._longitude = longitude
@@ -138,10 +157,12 @@ class SlfAvalancheCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self.issues.reachable(BULLETIN_HOST)
 
         region_id = f"CH-{self._sector['sector_id']}"
+        report = region_report(find_feature(bulletin, region_id))
+        self.update_interval = next_refresh(report.get("next_update"), dt_util.utcnow())
         return {
             "sector_id": self._sector["sector_id"],
             "sector_name": self._sector["sector_name"],
-            **region_report(find_feature(bulletin, region_id)),
+            **report,
         }
 
 
