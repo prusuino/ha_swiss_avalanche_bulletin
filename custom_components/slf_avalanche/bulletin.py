@@ -35,6 +35,14 @@ RETRY_SECONDS = 60
 SUBDIVISION_SIGN = {"minus": "-", "neutral": "=", "plus": "+"}
 SUBDIVISION_RANK = {"minus": -1, "neutral": 0, "plus": 1}
 
+# How long a bulletin still counts as the current one after its validity has
+# ended. The editions do not overlap: the evening bulletin (17:00) and the
+# morning update (08:00) both end at 17:00, exactly when the next one is due.
+# A next edition that is late is asked for every ten minutes for an hour and
+# hourly after that, so a few hours bridge a delay without a gap in the
+# values; beyond that the old bulletin describes a day that is over.
+EXPIRED_AFTER = timedelta(hours=3)
+
 
 @dataclass
 class _Copy:
@@ -163,8 +171,17 @@ def _rank(rating: dict[str, Any] | None) -> tuple[int, int] | None:
 def _parse_time(value: str | None) -> datetime | None:
     try:
         return datetime.fromisoformat(value.replace("Z", "+00:00")) if value else None
-    except ValueError:
+    except (ValueError, AttributeError):  # not a time, or not text at all
         return None
+
+
+def _expired(valid_to: Any, now: datetime) -> bool:
+    """Whether a bulletin's validity ended more than EXPIRED_AFTER ago.
+
+    An end that cannot be read is not held against the bulletin.
+    """
+    end = _parse_time(valid_to)
+    return end is not None and end.tzinfo is not None and now - end > EXPIRED_AFTER
 
 
 def _next_day(props: dict[str, Any], today_rating: dict[str, Any] | None) -> dict[str, Any]:
@@ -295,15 +312,21 @@ def _weather(props: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
-def region_report(feature: dict[str, Any] | None) -> dict[str, Any]:
+def region_report(feature: dict[str, Any] | None, now: datetime | None = None) -> dict[str, Any]:
     """What the bulletin says about one warning region.
 
     `active` is true only when the region carries a danger rating: in winter
     the lowlands (Mittelland, Jura, southern Ticino) are listed without one.
+    With `now` given, a bulletin whose validity ended more than
+    EXPIRED_AFTER ago is no current bulletin either: the source may go on
+    serving the last one, and its level is not today's.
     """
     props = (feature or {}).get("properties") or {}
     ratings = props.get("dangerRatings") or []
     if not ratings:
+        return {"active": False}
+    valid = props.get("validTime") or {}
+    if now is not None and _expired(valid.get("endTime"), now):
         return {"active": False}
 
     worst = worst_danger_rating(ratings)
@@ -321,7 +344,6 @@ def region_report(feature: dict[str, Any] | None) -> dict[str, Any]:
     core_zone = next((p["core_zone"] for p in problems if p["core_zone"] and p.get("dangerRatingValue") == main_value), None)
     core_zone = core_zone or next((p["core_zone"] for p in problems if p["core_zone"]), None)
 
-    valid = props.get("validTime") or {}
     return {
         "active": True,
         "danger_level": level,

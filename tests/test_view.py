@@ -30,6 +30,15 @@ def test_map_regions():
     assert map_regions({"features": [{"properties": {}, "geometry": None}]}, "de")[0]["polygons"] == []
 
 
+def test_an_expired_bulletin_colours_no_region():
+    from datetime import UTC, datetime
+
+    assert map_regions(BULLETIN, "fr", datetime(2026, 11, 24, 12, 0, tzinfo=UTC))[0]["level"] == 3
+    late = map_regions(BULLETIN, "fr", datetime(2026, 11, 25, 7, 0, tzinfo=UTC))[0]
+    assert late["level"] is None and late["detail"] is None and late["text"] is None
+    assert late["name"] == "Davos" and late["polygons"]  # the region is still drawn
+
+
 async def test_view_answers_with_map_and_locations(hass: HomeAssistant, hass_client, enable_custom_integrations) -> None:
     hass.config.language = "de"
     assert await async_setup_component(hass, "http", {})

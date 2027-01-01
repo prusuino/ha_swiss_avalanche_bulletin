@@ -12,6 +12,7 @@ GET /slf_avalanche/static/slf-imis-card.js
 """
 from __future__ import annotations
 
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +20,7 @@ from aiohttp import web
 from homeassistant.components.http import KEY_HASS, HomeAssistantView
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
+from homeassistant.util import dt as dt_util
 
 from .bulletin import async_get_bulletin, find_feature, region_report
 from .const import CONF_LATITUDE, CONF_LONGITUDE, CONF_MODE, CONF_NAME, DOMAIN, MODE_BULLETIN, STATIC_URL_BASE
@@ -48,13 +50,16 @@ def _polygons(geometry: dict[str, Any] | None) -> list[Any]:
     return []
 
 
-def map_regions(bulletin: dict[str, Any], language: str) -> list[dict[str, Any]]:
-    """Every feature of the bulletin as a map region with its level."""
+def map_regions(bulletin: dict[str, Any], language: str, now: datetime | None = None) -> list[dict[str, Any]]:
+    """Every feature of the bulletin as a map region with its level.
+
+    With `now` given, an expired bulletin colours nothing (see region_report).
+    """
     texts = DANGER_LEVEL_TEXT.get(language, DANGER_LEVEL_TEXT["en"])
     regions = []
     for feature in bulletin.get("features") or []:
         props = feature.get("properties") or {}
-        report = region_report(feature)
+        report = region_report(feature, now)
         regions.append({
             "ids": [r.get("regionID") for r in props.get("regions") or []],
             "name": ", ".join(r.get("name") or "" for r in props.get("regions") or []),
@@ -104,6 +109,7 @@ class SlfBulletinView(HomeAssistantView):
             bulletin = await async_get_bulletin(hass, language)
         except API_ERRORS:
             return self.json_message("The SLF bulletin could not be fetched", 503)
+        now = dt_util.utcnow()
 
         locations = []
         for entry in hass.config_entries.async_entries(DOMAIN):
@@ -114,7 +120,7 @@ class SlfBulletinView(HomeAssistantView):
             if not data.get("sector_id"):
                 continue
             region_id = f"CH-{data['sector_id']}"
-            report = region_report(find_feature(bulletin, region_id))
+            report = region_report(find_feature(bulletin, region_id), now)
             locations.append({
                 "entry_id": entry.entry_id,
                 "name": entry.data.get(CONF_NAME) or entry.title,
@@ -128,7 +134,7 @@ class SlfBulletinView(HomeAssistantView):
         return self.json({
             "language": language,
             "season": any("dangerRatings" in (f.get("properties") or {}) for f in bulletin.get("features") or []),
-            "regions": map_regions(bulletin, language),
+            "regions": map_regions(bulletin, language, now),
             "locations": locations,
         })
 

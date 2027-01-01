@@ -157,8 +157,9 @@ class SlfAvalancheCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self.issues.reachable(BULLETIN_HOST)
 
         region_id = f"CH-{self._sector['sector_id']}"
-        report = region_report(find_feature(bulletin, region_id))
-        self.update_interval = next_refresh(report.get("next_update"), dt_util.utcnow())
+        now = dt_util.utcnow()
+        report = region_report(find_feature(bulletin, region_id), now)
+        self.update_interval = next_refresh(report.get("next_update"), now)
         return {
             "sector_id": self._sector["sector_id"],
             "sector_name": self._sector["sector_name"],

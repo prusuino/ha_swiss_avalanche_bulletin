@@ -209,7 +209,10 @@ class AvalancheTool(Tool):
             return ToolResult(data={"error": "Several regions fit; ask which one", "regions": fitting}, error=True)
         return ToolResult(
             data={
-                "regions": [_report(hass, names[region], region_report(find_feature(bulletin, region))) for region in found]
+                "regions": [
+                    _report(hass, names[region], region_report(find_feature(bulletin, region), dt_util.utcnow()))
+                    for region in found
+                ]
             }
         )
 

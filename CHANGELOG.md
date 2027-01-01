@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.13.1 — 2027-01-01
+
+- **Fixed: an expired bulletin stayed up.** When the SLF went on serving a bulletin after its validity had ended, danger level, trend and new snow of the day before were shown as current. Three hours after the end of its validity a bulletin now counts as no bulletin: the sensors report no value until the next edition is there, the map colours no region and the voice tool says so.
+- Fixed: an avalanche problem without an elevation range prevented its sensor from being created.
+
 ## 1.13.0 — 2026-12-30
 
 - **New: snowfall limit and temperature of the running hour.** The SLF gives both for every hour of its weather day, 17:00 to 17:00. Two new sensors show the value of the running hour and move on with the hour; their attributes hold the lowest and highest value of the hours still to come, and the whole day hour by hour. The temperature sensor is disabled by default.

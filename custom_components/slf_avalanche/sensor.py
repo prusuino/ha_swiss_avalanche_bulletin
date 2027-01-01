@@ -275,7 +275,7 @@ class SlfProblemSensor(CoordinatorEntity[SlfAvalancheCoordinator], SensorEntity)
         p = self._problem()
         if not p:
             return {}
-        elevation = p.get("elevation", {})
+        elevation = p.get("elevation") or {}
         return {
             "danger_level": p.get("dangerRatingValue"),
             "elevation_from": elevation.get("lowerBound"),

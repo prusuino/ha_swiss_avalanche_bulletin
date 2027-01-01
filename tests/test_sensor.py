@@ -114,3 +114,48 @@ def test_the_next_bulletin_is_asked_for_when_it_is_due() -> None:
     assert timedelta(minutes=31) <= next_refresh("2026-11-24T16:00:00Z", now) <= timedelta(minutes=35)
     assert next_refresh("2026-11-24T15:20:00Z", now) == timedelta(minutes=10)  # it is late
     assert next_refresh("2026-11-24T14:00:00Z", now) == hour
+
+
+async def test_an_expired_bulletin_reports_nothing(hass: HomeAssistant, freezer, enable_custom_integrations) -> None:
+    """The source keeps serving yesterday's bulletin: no value rather than a stale one."""
+    freezer.move_to("2026-11-24T15:30:00+00:00")
+    entry = await _setup(hass, {"features": [SWISS]}, "5123")  # valid until 16:00
+    coordinator = entry.runtime_data.bulletin
+    with patch(COORD + "async_get_bulletin", return_value={"features": [SWISS]}):
+        # the next edition is a little late: the old one stands in for it
+        freezer.move_to("2026-11-24T18:30:00+00:00")
+        await coordinator.async_refresh()
+        await hass.async_block_till_done()
+        assert hass.states.get(_id(hass, entry, "danger_level")).state == "3"
+        assert hass.states.get(_id(hass, entry, "trend")).state == "Abnehmend"
+
+        freezer.move_to("2026-11-25T07:00:00+00:00")  # the next morning, still the old bulletin
+        await coordinator.async_refresh()
+        await hass.async_block_till_done()
+        level = hass.states.get(_id(hass, entry, "danger_level"))
+        assert level.state == "unknown" and level.attributes["active"] is False
+        assert level.attributes["valid_to"] is None
+        for key in ("danger_level_tomorrow", "trend", "new_snow_forecast", "new_snow_last_24h", "snowfall_limit"):
+            state = hass.states.get(_id(hass, entry, key))
+            assert state.state == "unknown", key
+            assert "trend" not in state.attributes and "by_elevation" not in state.attributes
+        assert hass.states.get(_id(hass, entry, "region")).state == "Davos"  # the region itself stays
+
+    # the new edition arrives: the values are back
+    fresh = {"properties": {**SWISS["properties"], "validTime": {"startTime": "2026-11-25T07:00:00Z", "endTime": "2026-11-25T16:00:00Z"}}}
+    with patch(COORD + "async_get_bulletin", return_value={"features": [fresh]}):
+        await coordinator.async_refresh()
+        await hass.async_block_till_done()
+    assert hass.states.get(_id(hass, entry, "danger_level")).state == "3"
+
+
+async def test_a_problem_with_an_empty_elevation(hass: HomeAssistant, freezer, enable_custom_integrations) -> None:
+    """The bulletin may list a problem with "elevation": null."""
+    freezer.move_to("2026-11-24T09:00:00+00:00")
+    problem = {"problemType": "wind_slab", "dangerRatingValue": "considerable", "elevation": None, "aspects": ["N", "NE"]}
+    feature = {"properties": {**SWISS["properties"], "avalancheProblems": [problem]}}
+    entry = await _setup(hass, {"features": [feature]}, "5123")
+    state = hass.states.get(_id(hass, entry, "problem_1"))
+    assert state.state not in ("unknown", "unavailable")
+    assert state.attributes["aspects"] == ["N", "NE"]
+    assert state.attributes["elevation_from"] is None and state.attributes["elevation_to"] is None

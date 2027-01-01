@@ -192,3 +192,19 @@ async def test_a_failing_service_is_left_alone_for_a_moment(hass):
         assert await b.async_get_bulletin(hass, "de") == {"features": []}
         assert await b.async_get_bulletin(hass, "de") == {"features": []}
         assert len(session.calls) == 3
+
+
+def test_an_expired_bulletin_is_not_current():
+    from datetime import UTC, datetime, timedelta
+
+    end = datetime(2026, 11, 24, 16, 0, tzinfo=UTC)
+    assert b.region_report(RATED, end - timedelta(hours=5))["active"] is True
+    assert b.region_report(RATED, end + b.EXPIRED_AFTER)["danger_level"] == 3  # the next edition may be late
+    assert b.region_report(RATED, end + b.EXPIRED_AFTER + timedelta(minutes=1)) == {"active": False}
+    assert b.region_report(RATED, end + timedelta(days=40)) == {"active": False}
+    assert b.region_report(RATED)["active"] is True  # without a time nothing is judged
+    # an end that cannot be read, or without a time zone, is not held against the bulletin
+    for value in (None, "soon", "2026-11-24T16:00:00", 7):
+        props = {**RATED["properties"], "validTime": {"endTime": value}}
+        assert b.region_report({"properties": props}, end + timedelta(days=40))["active"] is True
+    assert b.region_report(UNRATED, end) == {"active": False}
